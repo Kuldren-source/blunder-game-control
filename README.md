@@ -65,6 +65,6 @@ Every version and its notes are in [CHANGELOG.md](CHANGELOG.md).
 
 `Panel/panel.html` is built from the files in `src` with `python src/build.py`. Every push runs `test/Test-BGC.ps1` on a Windows machine, then installs and runs a real Valheim server.
 
-## Say thanks
+---
 
 If this saved you some time, you can [buy me a coffee](https://buymeacoffee.com/gdub).
