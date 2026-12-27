@@ -18,5 +18,5 @@ jobs:
           if gh release view "v$v" >/dev/null 2>&1; then echo "$v is already out"; exit 0; fi
           awk -v v="$v" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then echo "No notes for $v in CHANGELOG.md"; exit 1; fi
-          git archive --format=zip --prefix=BlunderGameControl/ -o blunder-game-control.zip HEAD -- Start-Panel.bat Enable-Anywhere.bat Enable-GameTraffic.bat Enable-PhoneAccess.bat Panel docs README.md LICENSE CHANGELOG.md
+          git archive --format=zip --prefix=BlunderGameControl/ -o blunder-game-control.zip HEAD -- Start-Panel.bat Enable-Anywhere.bat Enable-GameTraffic.bat Enable-PhoneAccess.bat Panel docs README.md LICENSE CHANGELOG.md ':!docs/images'
           gh release create "v$v" blunder-game-control.zip --target "$GITHUB_SHA" --title "Version $v" --notes-file notes.md

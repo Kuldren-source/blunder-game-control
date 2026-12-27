@@ -4,6 +4,8 @@ One place to run game servers on a Windows PC at home. It shows what is up, who 
 
 It runs on your own PC. There is no account to create and nothing hosted by me. [How it works](docs/HOW-IT-WORKS.md) covers what it does under the hood, how it is secured and what it connects to.
 
+![The main page: four game servers, who is connected, and the server rating](docs/images/main.png)
+
 ## What it does
 
 - Install a server from a list of known games, then start, stop, restart and update it
@@ -17,6 +19,12 @@ It runs on your own PC. There is no account to create and nothing hosted by me. 
 - A phone version you pair with a QR code
 
 It knows Conan Exiles, Enshrouded, Palworld, V Rising, Valheim, VEIN and Windrose. You can add other Steam dedicated servers yourself.
+
+![Backups: a health score, last backup and save size chart for each game](docs/images/backups.png)
+
+<img src="docs/images/phone.png" width="280" alt="The phone version, showing each server with its controls">
+
+*Pictures show the real app with made-up players and numbers.*
 
 ## What you need
 
@@ -67,4 +75,4 @@ Every version and its notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-If this saved you some time, you can [buy me a coffee](https://buymeacoffee.com/gdub).
+If this saved you time, [I love coffee!](https://buymeacoffee.com/gdub)
