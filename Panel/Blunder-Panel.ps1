@@ -5,16 +5,17 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $here
 $cfgFile = Join-Path $here 'servers.json'
 . (Join-Path $here 'Panel-Common.ps1')
-if (-not (Test-Path -LiteralPath $cfgFile)) {
-    # first run: start with no servers and keep backups next to the panel
-    $first = [ordered]@{ port = 8787; closeToTray = $true; uploadMbps = 0
-        backup = [ordered]@{ root = (Join-Path $root 'Backups'); keep = 3; staleHours = 26; everyHours = 0 }
-        schedule = [ordered]@{ backupAt = ''; pcAt = ''; waitEmpty = $true }; servers = @() }
-    [IO.File]::WriteAllText($cfgFile, (ConvertTo-Json $first -Depth 8), (New-Object Text.UTF8Encoding($false)))
+if (-not (Test-Path -LiteralPath $cfgFile) -and -not (Test-Path -LiteralPath "$cfgFile.bak")) {
+    # first run: no servers yet, and backups go next to the Panel folder
+    Save-Text $cfgFile (ConvertTo-Json ([ordered]@{ port = 8787; closeToTray = $true; uploadMbps = 0
+        backup = [ordered]@{ root = (Join-Path $root 'Backups'); keep = 14; staleHours = 36; everyHours = 0 }
+        schedule = [ordered]@{ backupAt = ''; pcAt = ''; waitEmpty = $true }; servers = @() }) -Depth 8)
 }
+$about = @{ version = ''; build = ''; note = ''; link = ''; repo = '' }
+try { $j = [IO.File]::ReadAllText((Join-Path $here 'about.json')) | ConvertFrom-Json; foreach ($k in 'version', 'build', 'note', 'link', 'repo') { $about[$k] = [string]$j.$k } } catch { }
 function Read-Config {
     # adds settings that newer versions need, without touching what is already there
-    $c = [IO.File]::ReadAllText($cfgFile) | ConvertFrom-Json
+    $c = Read-Settings $cfgFile
     $known = @{ vrising = 'vrising\logs\VRisingServer.log'; enshrouded = 'enshrouded\logs\enshrouded_server.log'; conan = 'conan\ConanSandbox\Saved\Logs\ConanSandbox.log'; windrose = 'windrose\R5\Saved\Logs\R5.log'; vein = 'vein\Vein\Saved\Logs\Vein.log'; palworld = ''; valheim = '' }
     if (-not $c.PSObject.Properties['closeToTray']) { $c | Add-Member -NotePropertyName closeToTray -NotePropertyValue $true }
     if (-not $c.PSObject.Properties['uploadMbps']) { $c | Add-Member -NotePropertyName uploadMbps -NotePropertyValue 0 }
@@ -34,10 +35,10 @@ $html = [IO.File]::ReadAllText((Join-Path $here 'panel.html'))
 $histFile = Join-Path $here 'history.csv'
 $inv  = [Globalization.CultureInfo]::InvariantCulture
 $token = [Guid]::NewGuid().ToString('N')
-$html = $html.Replace('__TOKEN__', $token)
+$html = $html.Replace('__TOKEN__', $token).Replace('"__ABOUT__"', (ConvertTo-Json $about -Compress).Replace('<', '\u003c'))
 
 # which files this copy is running, so it can restart itself when a newer version is put in place
-$own = @('Blunder-Panel.ps1', 'Panel-Common.ps1', 'Panel-Scan.ps1', 'panel.html', 'phone.html' | ForEach-Object { Join-Path $here $_ })
+$own = @('Blunder-Panel.ps1', 'Panel-Common.ps1', 'Panel-Scan.ps1', 'about.json', 'panel.html', 'phone.html' | ForEach-Object { Join-Path $here $_ })
 function Get-Stamp { ($own | ForEach-Object { if (Test-Path $_) { (Get-Item $_).LastWriteTimeUtc.Ticks } }) -join '-' }
 $stamp0 = Get-Stamp; $newStamp = ''
 $listener = New-Object Net.HttpListener
@@ -336,6 +337,16 @@ function Update-Public {
     }
     elseif ((Get-Date) -ge $public.next) { $public.next = (Get-Date).AddMinutes(30); if (-not $public.ip) { $public.next = (Get-Date).AddMinutes(2) }; $public.task = $http.GetStringAsync('https://api.ipify.org') }
 }
+$newer = @{ task = $null; next = (Get-Date).AddMinutes(2); version = '' }
+function Update-Newer {
+    if ($about.repo -notmatch '^[\w\-]+/[\w\-.]+$') { return }
+    if ($newer.task) {
+        if (-not $newer.task.IsCompleted) { return }
+        if (-not $newer.task.IsFaulted -and -not $newer.task.IsCanceled) { try { $v = [string]($newer.task.Result | ConvertFrom-Json).version; if ($v -match '^\d+\.\d+\.\d+$' -and [version]$v -gt [version]$about.version) { $newer.version = $v } else { $newer.version = '' } } catch { } }
+        $newer.task = $null
+    }
+    elseif ((Get-Date) -ge $newer.next) { $newer.next = (Get-Date).AddHours(24); $newer.task = $http.GetStringAsync("https://raw.githubusercontent.com/$($about.repo)/main/Panel/about.json") }
+}
 $reboot = @{ at = $null; by = '' }
 function Request-Reboot($who) { $reboot.at = (Get-Date).AddSeconds(15); $reboot.by = $who }
 function Update-Self {
@@ -353,7 +364,7 @@ function Update-Self {
 function Update-Reboot {
     if (-not $reboot.at -or (Get-Date) -lt $reboot.at) { return }
     $reboot.at = $null
-    $by = 'the panel'; if ($reboot.by) { $by = $reboot.by }
+    $by = 'BGC'; if ($reboot.by) { $by = $reboot.by }
     Add-Content (Join-Path $here 'actions.log') ("{0}  {1}: restarting the PC, asked for from {2}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), [Environment]::MachineName, $by)
     Send-Event 'status' '' 'Restarting the PC. Servers should be back in a few minutes.' 'warn'
     [void](Start-Hidden (Join-Path $here 'Panel-Reboot.ps1') '')
@@ -407,18 +418,14 @@ function Update-Schedule {
         Set-Done 'pc' $day; Request-Reboot 'the daily schedule'
     }
 }
+$winJob = $null; $winRead = [DateTime]::MinValue
+function Start-WinTasks([string]$more) { if ($winJob -and -not $winJob.HasExited) { return $false }; $script:winJob = Start-Hidden (Join-Path $here 'Panel-Tasks.ps1') $more; $true }
 function Get-WindowsTasks {
-    # what Windows Task Scheduler already does on this PC, so nothing gets set twice
-    $out = @()
-    try {
-        foreach ($t in Get-ScheduledTask -ErrorAction Stop | Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and $_.State -ne 'Disabled' }) {
-            $a = (@($t.Actions) | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' '; $kind = ''
-            if ($a -match '(?i)shutdown(\.exe)?["\s]+.*[/-]r|Restart-Computer') { $kind = 'Restarts the PC' } elseif ($a -match '(?i)backup') { $kind = 'Backs up' } elseif ($a -match '(?i)Midday-Update') { $kind = 'Updates and restarts games' }
-            if (-not $kind) { continue }
-            foreach ($g in @($t.Triggers)) { if ($g.StartBoundary) { $out += @{ name = $t.TaskName; kind = $kind; at = ([DateTime]$g.StartBoundary).ToString('HH:mm', $inv) } } }
-        }
-    } catch { }
-    $out | Sort-Object { $_.at }
+    # what Windows Task Scheduler already does on this PC. Panel-Tasks.ps1 does the reading and changing
+    $r = @{ tasks = @(); at = ''; msg = ''; done = ''; busy = [bool]($winJob -and -not $winJob.HasExited) }
+    try { $j = [IO.File]::ReadAllText((Join-Path $here 'win-tasks.json')) | ConvertFrom-Json; $r.at = [string]$j.at; $r.tasks = @($j.tasks | Where-Object { $_ }) } catch { }
+    try { $j = [IO.File]::ReadAllText((Join-Path $here 'win-result.json')) | ConvertFrom-Json; $r.msg = [string]$j.msg; $r.done = [string]$j.at } catch { }
+    $r
 }
 # ---------- versions and updates ----------
 $updates = @{}; $updJob = $null; $updNext = (Get-Date).AddMinutes(1); $updRead = [DateTime]::MinValue; $updFile = Join-Path $here 'updates.json'; $updAt = ''
@@ -468,7 +475,7 @@ function Update-Watch {
             elseif ($w.since -and $e.since -and $w.since -ne $e.since) { Send-Event 'status' $s.id 'Restarted' 'info' }
             $w.up = $true; $w.told = $false; $w.downAt = $null; $w.since = $e.since
         } else {
-            if ($w.up) { $w.up = $false; $w.downAt = $n; if ($paused) { Send-Event 'status' $s.id 'Stopped from the panel' 'quiet'; $w.told = $true } }
+            if ($w.up) { $w.up = $false; $w.downAt = $n; if ($paused) { Send-Event 'status' $s.id 'Stopped from BGC' 'quiet'; $w.told = $true } }
             elseif ($w.downAt -and -not $w.told -and -not $busy -and -not $paused -and ($n - $w.downAt).TotalSeconds -gt 150) { Send-Event 'status' $s.id 'Down, and it has not come back on its own' 'bad'; $w.told = $true }
         }
         Update-Build $s
@@ -506,7 +513,7 @@ $phoneHtml = ''; if (Test-Path (Join-Path $here 'phone.html')) { $phoneHtml = [I
 $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
 function New-Random([int]$n) { $b = New-Object byte[] $n; $rng.GetBytes($b); , $b }
 function Get-Hash([string]$t) { $h = [Security.Cryptography.SHA256]::Create(); [BitConverter]::ToString($h.ComputeHash([Text.Encoding]::UTF8.GetBytes($t))).Replace('-', '') }
-function Save-Phones { [IO.File]::WriteAllText($phFile, (ConvertTo-Json $phones -Depth 4), $enc) }
+function Save-Phones { Save-Text $phFile (ConvertTo-Json $phones -Depth 4) }
 function Start-Phone {
     if ($phoneListener -or (Get-Date) -lt $nextPhone) { return }
     $script:nextPhone = (Get-Date).AddSeconds(10)
@@ -603,7 +610,7 @@ function Start-Action($ctx, $act, $id, $who) {
     } else {
         if ($act -eq 'update') {
             if (-not $updates[$id] -or -not $updates[$id].app) { return (Fail $ctx 404 'No Steam install found for this one. Set its server folder in its settings.') }
-            if (-not $s.start -and $state[$id].running) { return (Fail $ctx 409 'Close this server first. It has no start script, so the panel cannot restart it.') }
+            if (-not $s.start -and $state[$id].running) { return (Fail $ctx 409 'Close this server first. It has no start script, so BGC cannot restart it.') }
         }
         elseif (-not $s.start) { return (Fail $ctx 404 'That server has no start script.') }
         if ($jobs.ContainsKey($id) -and -not $jobs[$id].proc.HasExited) { return (Fail $ctx 409 'Already working on that server.') }
@@ -616,7 +623,9 @@ function Start-Action($ctx, $act, $id, $who) {
 function Update-Traffic {
     # traffic.json comes from Panel-Traffic.ps1; totals only ever grow within one run
     $file = Join-Path $here 'traffic.json'
-    $traffic.ok = (Test-Path $file) -and ((Get-Date) - (Get-Item $file).LastWriteTime).TotalSeconds -lt 30
+    # the file is swapped every 3 seconds, so it can vanish for a moment
+    $f = Get-Item $file -ErrorAction SilentlyContinue; if (-not $f -and $traffic.at -and ((Get-Date) - $traffic.at).TotalSeconds -lt 30) { return }
+    $traffic.ok = [bool]($f -and ((Get-Date) - $f.LastWriteTime).TotalSeconds -lt 30)
     if (-not $traffic.ok) { $traffic.rate = @{}; $traffic.at = $null; return }
     $j = $null; try { $j = [IO.File]::ReadAllText($file) | ConvertFrom-Json } catch { return }
     $at = [DateTime]$j.at
@@ -957,7 +966,7 @@ function Get-Status {
         if ($v) { $days += @{ d = $k; rx = $v.rx; tx = $v.tx; g = $dailyGame[$k] } } else { $days += @{ d = $k; rx = 0; tx = 0; g = $null } }
     }
     $rb = $null; if ($reboot.at) { $rb = [Math]::Max(0, [int]($reboot.at - (Get-Date)).TotalSeconds) }
-    @{ rating = $rating.data; schedule = $cfg.schedule; capacity = $capacity.data; backupScore = $backups.score; stamp = $stamp0; updAt = $updAt; checking = [bool]($updJob -and -not $updJob.HasExited); publicIp = $public.ip; rebootIn = $rb; discordOn = [bool]$discord.on; sessions = @(Get-Sessions $true); left = @($left.ToArray()); discordNote = $dcNote; now = (Get-Date).ToString('s'); host = [Environment]::MachineName; sys = $sys; servers = $list; days = $days
+    @{ newer = $newer.version; rating = $rating.data; schedule = $cfg.schedule; capacity = $capacity.data; backupScore = $backups.score; stamp = $stamp0; updAt = $updAt; checking = [bool]($updJob -and -not $updJob.HasExited); publicIp = $public.ip; rebootIn = $rb; discordOn = [bool]$discord.on; sessions = @(Get-Sessions $true); left = @($left.ToArray()); discordNote = $dcNote; now = (Get-Date).ToString('s'); host = [Environment]::MachineName; sys = $sys; servers = $list; days = $days
        backupRunning = [bool](Test-BackupBusy 'all'); trafficOk = [bool]$traffic.ok; backupsOk = $backups.ok; backupsSlow = $scan.slow; backupRoot = $cfg.backup.root
        backups = @($backups.items); stale = $cfg.backup.staleHours; keep = $cfg.backup.keep; every = $cfg.backup.everyHours; log = @(Get-Tail (Join-Path $here 'actions.log') 12) }
 }
@@ -1016,9 +1025,9 @@ function Get-ConfigFiles($s) {
     }
 }
 function Save-Config($new) {
-    Copy-Item $cfgFile ($cfgFile + '.bak') -Force
+    if (Test-Path $cfgFile) { Copy-Item $cfgFile ($cfgFile + '.bak') -Force }
     $was = Get-Times $cfg
-    [IO.File]::WriteAllText($cfgFile, (ConvertTo-Json $new -Depth 8), $enc)
+    Save-Text $cfgFile (ConvertTo-Json $new -Depth 8)
     $script:cfg = Read-Config
     Update-Rating
     Reset-Schedule $was (Get-Times $cfg)
@@ -1047,6 +1056,8 @@ function Test-Settings($n) {
     }
     ''
 }
+$games = $null; try { $games = [IO.File]::ReadAllText((Join-Path $here 'games.json')) | ConvertFrom-Json } catch { }
+$steamJob = $null; $startLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Start-Panel.lnk'
 function New-StartScript($m) {
     # Writes Start-<Name>.bat with the same update-and-restart loop as the other servers
     $short = ($m.name -replace '[^A-Za-z0-9]', '')
@@ -1054,13 +1065,17 @@ function New-StartScript($m) {
     if ([string]$m.app -notmatch '^\d{3,9}$') { throw 'The Steam server app ID is a number.' }
     if ($m.exe -notmatch '^[\w\-. \\]+\.exe$' -or $m.exe -match '\.\.') { throw 'The program should look like Folder\Server.exe, inside the server folder.' }
     if ($m.args -match '[%&|<>^\r\n]') { throw 'Launch options cannot use % & | < > or ^.' }
-    $dir = Join-Path $root $short.ToLower(); $bat = Join-Path $root "Start-$short.bat"; $id = $short.ToLower()
+    $id = $short.ToLower(); if ([string]$m.id -match '^[a-z0-9]{1,30}$') { $id = [string]$m.id }
+    $dir = Join-Path $root $id; $bat = Join-Path $root "Start-$short.bat"
+    if ($dir -match '[%&|<>^!]') { throw 'The folder BGC is in has a character start scripts cannot use. Move it somewhere like C:\GameServers.' }
     if (Test-Path $bat) { throw "Start-$short.bat already exists. Pick it under 'I have a start script'." }
     $exe = Split-Path -Leaf $m.exe; $sub = Split-Path -Parent $m.exe; $work = $dir; if ($sub) { $work = Join-Path $dir $sub }
-    $lines = '@echo off', "title $short Server", 'set STEAMCMD=C:\SteamCMD\steamcmd.exe', ':loop',
-        "if exist `"$root\$id.paused`" (echo Paused from the control panel. & timeout /t 10 & exit /b)",
+    $lines = '@echo off', "title $short Server", "set STEAMCMD=$steamCmd"
+    if ($m.setAppId -and [string]$m.steamApp -match '^\d{3,9}$') { $lines += "set SteamAppId=$($m.steamApp)" }
+    $lines += ':loop',
+        "if exist `"$root\$id.paused`" (echo Paused from Blunder Game Control. & timeout /t 10 & exit /b)",
         'echo Checking for updates...', "%STEAMCMD% +force_install_dir `"$dir`" +login anonymous +app_update $($m.app) validate +quit",
-        'echo Starting...', "cd /d `"$work`"", "`"$exe`" $($m.args)", 'echo Server exited, restarting in 10s...', 'timeout /t 10 /nobreak', 'goto loop'
+        'echo Starting...', "cd /d `"$work`"", 'if not exist logs mkdir logs', "`"$exe`" $($m.args)", 'echo Server exited, restarting in 10s...', 'timeout /t 10 /nobreak', 'goto loop'
     [IO.File]::WriteAllText($bat, (($lines -join "`r`n") + "`r`n"), [Text.Encoding]::Default)
     $bat
 }
@@ -1078,12 +1093,12 @@ function Invoke-Request($ctx) {
     # everything below can read passwords or change things, so it needs the token from the page itself
     if ($ctx.Request.Headers['X-Panel'] -ne $token) { return (Fail $ctx 403 'Reload the page and try again.') }
     if ($get) {
-        if ($path -eq '/api/schedule') { return (Send $ctx 200 $js (ConvertTo-Json @{ tasks = @(Get-WindowsTasks) } -Depth 4 -Compress)) }
+        if ($path -eq '/api/schedule') { return (Send $ctx 200 $js (ConvertTo-Json (Get-WindowsTasks) -Depth 5 -Compress)) }
         if ($path -eq '/api/settings') { return (Send $ctx 200 $js (ConvertTo-Json $cfg -Depth 8 -Compress)) }
         if ($path -eq '/api/helpers') {
             $pr = @(Get-Process | Where-Object { $_.WorkingSet64 -gt 80MB } | Select-Object -ExpandProperty ProcessName -Unique | Sort-Object | ForEach-Object { [string]$_ })
             $ba = @(Get-ChildItem $root -Filter 'Start-*.bat' | Where-Object { $_.Name -ne 'Start-Panel.bat' } | ForEach-Object { [string]$_.FullName })
-            return (Send $ctx 200 $js (ConvertTo-Json @{ processes = $pr; scripts = $ba; root = $root } -Depth 3 -Compress))
+            return (Send $ctx 200 $js (ConvertTo-Json @{ processes = $pr; scripts = $ba; root = $root; games = $games; steam = (Test-Path $steamCmd); steamBusy = [bool]($steamJob -and -not $steamJob.HasExited); morning = (Test-Path (Join-Path $root 'Midday-Update.ps1')); startup = (Test-Path $startLnk) } -Depth 6 -Compress))
         }
         if ($path -eq '/api/discord') { return (Send $ctx 200 $js (ConvertTo-Json $discord -Depth 6 -Compress)) }
         if ($path -eq '/api/phone') { return (Send $ctx 200 $js (ConvertTo-Json (Get-PhoneInfo) -Depth 5 -Compress)) }
@@ -1107,7 +1122,7 @@ function Invoke-Request($ctx) {
         $id = $Matches[1]; $s = $cfg.servers | Where-Object { $_.id -eq $id }
         if (-not $s) { return (Fail $ctx 404 'Unknown server.') }
         if ($jobs.ContainsKey($id) -and -not $jobs[$id].proc.HasExited) { return (Fail $ctx 409 'Already working on that server.') }
-        if (-not $s.start -and $state[$id].running) { return (Fail $ctx 409 'Close this server first. It has no start script, so the panel cannot restart it.') }
+        if (-not $s.start -and $state[$id].running) { return (Fail $ctx 409 'Close this server first. It has no start script, so BGC cannot restart it.') }
         $body = (Read-Body $ctx) | ConvertFrom-Json
         $known = @(Get-ConfigFiles $s); $out = @()
         foreach ($f in $body.files) {
@@ -1151,7 +1166,7 @@ function Invoke-Request($ctx) {
         $n = (Read-Body $ctx) | ConvertFrom-Json
         $urls = @($n.main) + @($n.servers.PSObject.Properties | Where-Object { $_.Value.mode -eq 'own' } | ForEach-Object { $_.Value.url })
         foreach ($u in $urls) { if ($u -and $u -notmatch $hookRule) { return (Fail $ctx 400 'A webhook address should start with https://discord.com/api/webhooks/') } }
-        [IO.File]::WriteAllText($dcFile, (ConvertTo-Json $n -Depth 6), $enc); $script:discord = Read-Discord; $script:dcNote = ''; $board.text = ''; $board.next = [DateTime]::MinValue
+        Save-Text $dcFile (ConvertTo-Json $n -Depth 6); $script:discord = Read-Discord; $script:dcNote = ''; $board.text = ''; $board.next = [DateTime]::MinValue
         return (Send $ctx 200 $js '{"ok":true}')
     }
     if ($path -eq '/api/discord/test') {
@@ -1169,7 +1184,29 @@ function Invoke-Request($ctx) {
         return (Send $ctx 200 $js '{"ok":true}')
     }
     if ($path -eq '/api/updates') { Start-UpdateCheck; return (Send $ctx 200 $js '{"ok":true}') }
-    if ($path -eq '/api/tray') { $cfg.closeToTray = [bool]((Read-Body $ctx) | ConvertFrom-Json).on; [IO.File]::WriteAllText($cfgFile, (ConvertTo-Json $cfg -Depth 8), $enc); return (Send $ctx 200 $js '{"ok":true}') }
+    if ($path -eq '/api/tray') { $cfg.closeToTray = [bool]((Read-Body $ctx) | ConvertFrom-Json).on; Save-Text $cfgFile (ConvertTo-Json $cfg -Depth 8); return (Send $ctx 200 $js '{"ok":true}') }
+    if ($path -eq '/api/wintasks/list' -or $path -eq '/api/wintasks/more') {
+        $m = '-Mode list'; if ($path -like '*more') { $m += ' -Ask' }; [void](Start-WinTasks $m); return (Send $ctx 200 $js '{"ok":true}')
+    }
+    if ($path -eq '/api/wintasks/apply') {
+        $w = @(((Read-Body $ctx) | ConvertFrom-Json).changes); $seen = @((Get-WindowsTasks).tasks | ForEach-Object { $_.path }); $c = @()
+        foreach ($x in $w) {
+            if ($seen -notcontains [string]$x.path) { return (Fail $ctx 400 'That Windows task is not on the list. Close this and open it again.') }
+            foreach ($t in @($x.times)) { if ($t -notmatch '^([01]\d|2[0-3]):[0-5]\d$') { return (Fail $ctx 400 'Pick a time, or switch that one off.') } }
+            $c += @{ path = [string]$x.path; times = @($x.times); on = [bool]$x.on }
+        }
+        if (-not $c.Count) { return (Fail $ctx 400 'Nothing to change.') }
+        if ($winJob -and -not $winJob.HasExited) { return (Fail $ctx 409 'Still working on the last change. Check for a Windows permission box.') }
+        [IO.File]::WriteAllText((Join-Path $here 'win-change.json'), (ConvertTo-Json @{ changes = @($c) } -Depth 5), $enc)
+        [void](Start-WinTasks '-Mode apply'); return (Send $ctx 200 $js '{"ok":true}')
+    }
+    if ($path -eq '/api/steamcmd') { if (-not ($steamJob -and -not $steamJob.HasExited)) { $script:steamJob = Start-Hidden (Join-Path $here 'Get-SteamCMD.ps1') '' }; return (Send $ctx 200 $js '{"ok":true}') }
+    if ($path -eq '/api/startup') {
+        $on = [bool]((Read-Body $ctx) | ConvertFrom-Json).on; $more = ''; if (-not $on) { $more = '-Off' }
+        $p = Start-Hidden (Join-Path $here 'Set-Startup.ps1') $more; [void]$p.WaitForExit(15000)
+        if ((Test-Path $startLnk) -ne $on) { return (Fail $ctx 500 'Windows did not allow that change.') }
+        return (Send $ctx 200 $js '{"ok":true}')
+    }
     if ($path -eq '/api/bench') { Start-Bench; return (Send $ctx 200 $js '{"ok":true}') }
     if ($path -eq '/api/reboot') { Request-Reboot ''; return (Send $ctx 200 $js '{"ok":true}') }
     if ($path -eq '/api/reboot/cancel') { $reboot.at = $null; return (Send $ctx 200 $js '{"ok":true}') }
@@ -1199,7 +1236,7 @@ if (((Get-Date) - [DateTime]$sys.boot).TotalMinutes -lt 15) {
         }
     }
 }
-if (((Get-Date) - [DateTime]$sys.boot).TotalMinutes -lt 15) { Send-Event 'status' '' 'The PC restarted and the panel is back' 'info' }
+if (((Get-Date) - [DateTime]$sys.boot).TotalMinutes -lt 15) { Send-Event 'status' '' 'The PC restarted and BGC is back' 'info' }
 $nextAuto = (Get-Date).AddHours([Math]::Max(1, [int]$cfg.backup.everyHours)); $autoWas = [int]$cfg.backup.everyHours
 $nextSample = (Get-Date).AddSeconds(2); $nextPlayers = (Get-Date).AddSeconds(15); $wasBackup = $false
 $wait = $listener.GetContextAsync()
@@ -1217,7 +1254,7 @@ while ($listener.IsListening) {
     }
     $n = Get-Date
     try {
-        Update-Queue; Update-Public; Update-Reboot
+        Update-Queue; Update-Public; Update-Newer; Update-Reboot
         if ($n -ge $nextSample)  { Update-Sample; Update-Logs; $nextSample = (Get-Date).AddSeconds(5) }
         if ($n -ge $nextPlayers) { Update-Players; Update-Done; Update-Sizes; Import-Sizes; Update-Watch; Update-Latest; Update-Self; Update-Board; if (($n - $capacity.at).TotalSeconds -ge 55) { Update-Capacity }; Update-Schedule; Update-Rating; $nextPlayers = (Get-Date).AddSeconds(15) }
         $isBackup = @($backupJobs.Values | Where-Object { -not $_.HasExited }).Count -gt 0

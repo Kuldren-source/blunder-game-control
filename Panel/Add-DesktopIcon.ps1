@@ -7,7 +7,7 @@ $s.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' 
 $s.WorkingDirectory = $here
 $s.IconLocation = (Join-Path $here 'panel.ico') + ',0'
 $s.WindowStyle = 7
-$s.Description = 'Blunder game server control panel'
+$s.Description = 'Blunder Game Control'
 $s.Save()
 # the icon this app used before it was renamed
 $old = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Blunder Control.lnk'

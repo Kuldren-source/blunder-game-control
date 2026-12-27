@@ -4,10 +4,10 @@
 param([string]$Id, [ValidateSet('start','stop','restart','apply','update')][string]$Action)
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $here
-$cfg  = Get-Content (Join-Path $here 'servers.json') -Raw | ConvertFrom-Json
+. (Join-Path $here 'Panel-Common.ps1')
+$cfg  = Read-Settings (Join-Path $here 'servers.json')
 $s    = $cfg.servers | Where-Object { $_.id -eq $Id }
 $log  = Join-Path $here 'actions.log'
-. (Join-Path $here 'Panel-Common.ps1')
 function Say($m) { Add-Content -Path $log -Value ("{0}  {1}: {2}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $s.name, $m) }
 if (-not $s -or (-not $s.start -and $Action -notin 'apply', 'update')) { exit 1 }
 $flag   = Join-Path $root ($s.id + '.paused')
@@ -18,16 +18,8 @@ function Get-Loop {
     if (-not $script) { return @() }
     @(Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains($script.ToLower()) })
 }
-function Stop-Server {
-    $p = Get-Server
-    if (-not $p.Count) { return }
-    # ask nicely so it can save, then force anything still up
-    foreach ($x in $p) { & taskkill.exe /pid $x.Id 2>&1 | Out-Null }
-    $until = (Get-Date).AddSeconds(25)
-    while ((Get-Server).Count -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 500 }
-    foreach ($x in (Get-Server)) { & taskkill.exe /f /pid $x.Id 2>&1 | Out-Null }
-    Start-Sleep -Seconds 1
-}
+function Stop-Loop { Get-Loop | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
+function Stop-Server { Close-Games (Get-Server) }
 function Start-Loop { Start-Process -FilePath 'cmd.exe' -ArgumentList ('/c ""' + $s.start + '""') -WindowStyle Minimized }
 
 function Write-Pending {
@@ -52,21 +44,20 @@ function Write-Pending {
 }
 
 if ($Action -eq 'update') {
-    $steam = 'C:\SteamCMD\steamcmd.exe'
     $folder = Get-ServerFolder $s $root; $mf = Get-ServerManifest $folder
-    if (-not $mf) { Say 'cannot update: no Steam install found. Set its server folder in the panel.'; exit 1 }
-    if (-not (Test-Path $steam)) { Say 'cannot update: SteamCMD is missing from C:\SteamCMD'; exit 1 }
+    if (-not $mf) { Say 'cannot update: no Steam install found. Set its server folder in BGC.'; exit 1 }
+    if (-not (Test-Path $steamCmd)) { Say 'cannot update: SteamCMD is not installed. Get it from the App tab.'; exit 1 }
     $app = $mf.BaseName.Substring(12); $was = Get-Build $mf
     $wasUp = (Get-Server).Count -gt 0; $loops = Get-Loop
     if ($wasUp -and -not $script) { Say 'close the server first, then update'; exit 1 }
     Say 'updating'
-    $loops | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Stop-Loop
     if ($wasUp) { Stop-Server }
     if ((Get-Server).Count) { Say 'could NOT stop it, so it was not updated'; exit 1 }
     $until = (Get-Date).AddMinutes(15); while ((Get-Process -Name steamcmd -ErrorAction SilentlyContinue) -and (Get-Date) -lt $until) { Start-Sleep -Seconds 3 }
     $out = ''
     for ($n = 0; $n -lt 2; $n++) {           # SteamCMD sometimes needs a second try after updating itself
-        $out = (& $steam '+force_install_dir' $folder '+login' 'anonymous' '+app_update' $app 'validate' '+quit' 2>&1 | ForEach-Object { [string]$_ }) -join "`n"
+        $out = (& $steamCmd '+force_install_dir' $folder '+login' 'anonymous' '+app_update' $app 'validate' '+quit' 2>&1 | ForEach-Object { [string]$_ }) -join "`n"
         if ($out -match "Success! App '$app'") { break }
     }
     $new = Get-Build (Get-ServerManifest $folder)
@@ -80,7 +71,7 @@ if ($Action -eq 'apply') {
     $loops = Get-Loop
     if ($wasUp -and -not $script) { Say 'close the server first, then save again'; exit 1 }
     # end the start script first so it cannot relaunch the game before the files are written
-    $loops | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Stop-Loop
     if ($wasUp) { Say 'restarting with new settings'; Stop-Server }
     if ((Get-Server).Count) { Say 'could NOT stop it, so nothing was changed'; exit 1 }
     Write-Pending
@@ -89,13 +80,13 @@ if ($Action -eq 'apply') {
 }
 if ($Action -eq 'stop') {
     Set-Content -Path $flag -Value 'paused'
-    Get-Loop | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Stop-Loop
     Stop-Server
     if ((Get-Server).Count) { Say 'stop FAILED, still running' } else { Say 'stopped' }
 }
 else {
     if (Test-Path $flag) { Remove-Item $flag -Force }
-    if ($Action -eq 'restart') { Say 'restarting'; Stop-Server
+    if ($Action -eq 'restart') { Say 'restarting'; Stop-Loop; Stop-Server      # the start script goes first, or it would sit asking whether to end the batch job
         if ((Get-Server).Count) { Say 'could NOT stop it. It may be running as administrator. Restart cancelled.'; exit 1 } }
     if ((Get-Loop).Count) { if ($Action -eq 'start') { Say 'start script already running' } }
     elseif ((Get-Server).Count) { Say 'already running' }

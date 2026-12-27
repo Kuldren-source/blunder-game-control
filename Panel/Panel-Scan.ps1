@@ -1,7 +1,8 @@
 # Looks through the backup folder for the panel. Runs on its own because that folder can be
 # a cloud or network drive that stalls, and the panel must never wait for it.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$cfg  = [IO.File]::ReadAllText((Join-Path $here 'servers.json')) | ConvertFrom-Json
+. (Join-Path $here 'Panel-Common.ps1')
+$cfg  = Read-Settings (Join-Path $here 'servers.json')
 $inv  = [Globalization.CultureInfo]::InvariantCulture; $enc = New-Object Text.UTF8Encoding($false)
 $ok = Test-Path $cfg.backup.root; $files = @()
 foreach ($s in $cfg.servers) {
@@ -11,8 +12,7 @@ foreach ($s in $cfg.servers) {
     }
 }
 $out = Join-Path $here 'backup-list.json'
-[IO.File]::WriteAllText("$out.new", (ConvertTo-Json @{ root = $cfg.backup.root; ok = $ok; files = @($files | ForEach-Object { @{ id = $_.id; name = $_.name; time = $_.time; size = $_.size } }) } -Depth 4), $enc)
-Move-Item "$out.new" $out -Force
+Save-Text $out (ConvertTo-Json @{ root = $cfg.backup.root; ok = $ok; files = @($files | ForEach-Object { @{ id = $_.id; name = $_.name; time = $_.time; size = $_.size } }) } -Depth 4)
 # how big the saves inside each older backup were, so the size chart can start before today
 $sf = Join-Path $here 'zip-sizes.csv'; $known = @{}
 if (Test-Path $sf) { foreach ($l in [IO.File]::ReadAllLines($sf)) { $known[$l.Split(',')[1]] = 1 } }

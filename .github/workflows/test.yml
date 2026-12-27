@@ -1,0 +1,20 @@
+# Runs BGC on a real Windows machine and tries each feature
+name: Test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Try everything with a stand-in game server
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File test\Test-BGC.ps1
+      - name: Install and run a real Valheim server from its preset
+        if: always()
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File test\Test-RealGame.ps1

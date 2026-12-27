@@ -1,9 +1,8 @@
 # Asks Steam for the newest public build of each installed server. Writes updates.json for the panel.
-param([string]$SteamCmd = 'C:\SteamCMD\steamcmd.exe')
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $here
-$cfg  = Get-Content (Join-Path $here 'servers.json') -Raw | ConvertFrom-Json
 . (Join-Path $here 'Panel-Common.ps1')
+$cfg  = Read-Settings (Join-Path $here 'servers.json')
 $ids  = @(foreach ($s in $cfg.servers) { $m = Get-ServerManifest (Get-ServerFolder $s $root); if ($m) { $m.BaseName.Substring(12) } }) | Select-Object -Unique
 $found = @{}
 # wait for any running SteamCMD (a server updating itself) to finish first
@@ -24,4 +23,4 @@ foreach ($i in $ids) {
     if ($found.ContainsKey($i)) { continue }
     try { $b = (Invoke-RestMethod "https://api.steamcmd.net/v1/info/$i" -TimeoutSec 20).data."$i".depots.branches.public.buildid; if ($b -match '^\d+$') { $found[$i] = [string]$b } } catch { }
 }
-if ($found.Count) { [IO.File]::WriteAllText((Join-Path $here 'updates.json'), (ConvertTo-Json @{ at = (Get-Date).ToString('s'); apps = $found } -Compress), (New-Object Text.UTF8Encoding($false))) }
+if ($found.Count) { Save-Text (Join-Path $here 'updates.json') (ConvertTo-Json @{ at = (Get-Date).ToString('s'); apps = $found } -Compress) }

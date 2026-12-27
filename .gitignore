@@ -13,6 +13,8 @@
 !/Enable-Anywhere.bat
 !/Enable-GameTraffic.bat
 !/Enable-PhoneAccess.bat
+!/src/
+!/test/
 !/Panel/
 /Panel/*
 !/Panel/Add-DesktopIcon.ps1
@@ -25,6 +27,11 @@
 !/Panel/Panel-Common.ps1
 !/Panel/Panel-Reboot.ps1
 !/Panel/Panel-Scan.ps1
+!/Panel/Panel-Tasks.ps1
+!/Panel/Get-SteamCMD.ps1
+!/Panel/Set-Startup.ps1
+!/Panel/about.json
+!/Panel/games.json
 !/Panel/Panel-Traffic.ps1
 !/Panel/Panel-Tray.ps1
 !/Panel/Panel-Updates.ps1

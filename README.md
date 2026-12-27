@@ -6,26 +6,38 @@ It runs on your own PC. There is no account to create and nothing hosted by me.
 
 ## What it does
 
-- Start, stop, restart and update each server
+- Install a server from a list of known games, then start, stop, restart and update it
 - Traffic and players per game
-- Scheduled backups that are checked after they are written
-- Scheduled game and PC restarts
+- Scheduled backups that are opened and checked after they are written, with a health score and save size charts
+- Scheduled game and PC restarts that can wait until nobody is playing
+- See and change the restart and backup jobs already in Windows Task Scheduler
+- A server rating and an estimate of how many players your PC can carry
 - Edit supported games' server settings from the panel
 - Discord alerts, if you add your own webhook
 - A phone version you pair with a QR code
 
-It is set up around Conan Exiles, Enshrouded, Palworld, V Rising, Valheim, VEIN and Windrose, and you can add other Steam dedicated servers yourself.
+It knows Conan Exiles, Enshrouded, Palworld, V Rising, Valheim, VEIN and Windrose. You can add other Steam dedicated servers yourself.
 
 ## What you need
 
 - Windows 10 or 11, with Microsoft Edge
-- [SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD) in `C:\SteamCMD`, for updates
+- Disk space for the servers themselves. Some are over 10 GB.
+
+BGC can download SteamCMD, Valve's server installer, for you.
 
 ## Set it up
 
-1. [Download the zip](https://github.com/Kuldren-source/blunder-game-control/archive/refs/heads/main.zip) and unzip it into a folder of its own, such as `C:\GameServers`.
-2. Double-click `Start-Panel.bat`.
-3. Use the cogwheel to add your servers and pick a backup folder.
+1. [Download the latest version](https://github.com/Kuldren-source/blunder-game-control/releases/latest/download/blunder-game-control.zip) and unzip it into a folder of its own, such as `C:\GameServers`.
+2. Double-click `Start-Panel.bat`. Windows may warn you about a file from the internet. Choose More info, then Run anyway.
+3. Press Add a server, pick your game, and choose "Make one for me". If it asks for SteamCMD, press Install it.
+4. Press Start. The first start downloads the server, so give it time.
+5. In the cogwheel, pick a backup folder on another drive and turn on Start with Windows.
+
+Friends outside your home also need the game's ports forwarded on your router to this PC. Each server's ports are shown next to its name.
+
+## Updating
+
+BGC tells you at the bottom of the page when a new version is out. Download it and unzip it over the old one. Your servers and settings stay, and BGC restarts itself within a minute.
 
 Optional extras:
 
@@ -39,11 +51,19 @@ Optional extras:
 
 Your settings, player history, webhooks and paired phones are saved in the `Panel` folder on your PC. The `.gitignore` keeps them out of Git. Don't share that folder with anyone, because it can hold passwords and player addresses.
 
-The panel contacts these services: Steam and api.steamcmd.net for updates and game art, api.ipify.org to find your public address, and Discord if you turn alerts on.
+The panel contacts these services: Steam and api.steamcmd.net for updates and game art, api.ipify.org to find your public address, and Discord if you turn alerts on, and GitHub once a day to see if there is a new version.
+
+## Taking it off
+
+Quit it from the tray icon and delete its files. If you turned on extras, also remove the "Blunder Traffic" job in Task Scheduler, the "Blunder Game Control phone" rule in Windows Firewall, and Tailscale.
 
 ## Changes
 
 Every version and its notes are in [CHANGELOG.md](CHANGELOG.md).
+
+## Working on it
+
+`Panel/panel.html` is built from the files in `src` with `python src/build.py`. Every push runs `test/Test-BGC.ps1` on a Windows machine, then installs and runs a real Valheim server.
 
 ## Say thanks
 

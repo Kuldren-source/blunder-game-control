@@ -42,7 +42,7 @@ $icon.Text = 'Blunder Game Control'
 $menu = New-Object Windows.Forms.ContextMenuStrip
 $bold = $menu.Items.Add('Open Blunder Game Control'); $bold.Font = New-Object Drawing.Font($bold.Font, [Drawing.FontStyle]::Bold); $bold.add_Click({ Open-Window })
 [void]$menu.Items.Add('-')
-$menu.Items.Add('Restart the panel').add_Click({ Stop-Panel; Start-Sleep -Milliseconds 500; Start-Panel })
+$menu.Items.Add('Restart BGC').add_Click({ Stop-Panel; Start-Sleep -Milliseconds 500; Start-Panel })
 $menu.Items.Add('Quit (games keep running)').add_Click({ Close-All })
 $icon.ContextMenuStrip = $menu
 $icon.add_MouseClick({ if ($_.Button -eq 'Left') { Open-Window } })
@@ -52,7 +52,7 @@ function Close-All {
     $timer.Stop(); $w = Get-Window; if ($w) { [void]$w.CloseMainWindow() }
     Stop-Panel; $icon.Visible = $false; $icon.Dispose(); [Windows.Forms.Application]::Exit()
 }
-$beat = 0
+$beat = 0; $me = $MyInvocation.MyCommand.Path; $meAt = (Get-Item $me).LastWriteTimeUtc
 $timer = New-Object Windows.Forms.Timer; $timer.Interval = 1000
 $timer.add_Tick({
     try {
@@ -66,11 +66,16 @@ $timer.add_Tick({
             if (-not $script:told) { $script:told = $true; $icon.ShowBalloonTip(4000, 'Still running', 'Blunder Game Control is in the system tray. Click the icon to open it again.', 'Info') }
         }
         $script:wasOpen = $isOpen
+        # a newer tray script was put in place: hand over to it
+        if ($script:beat % 20 -eq 0 -and (Get-Item $me).LastWriteTimeUtc -ne $meAt -and ((Get-Date).ToUniversalTime() - (Get-Item $me).LastWriteTimeUtc).TotalSeconds -gt 30) {
+            $e = $null; [void][Management.Automation.Language.Parser]::ParseFile($me, [ref]$null, [ref]$e)
+            if (-not @($e).Count) { $icon.Visible = $false; $icon.Dispose(); $once.ReleaseMutex(); $once.Dispose(); Start-Process powershell.exe -WindowStyle Hidden -ArgumentList ('-NoProfile -STA -ExecutionPolicy Bypass -File "' + $me + '"'); [Windows.Forms.Application]::Exit(); return }
+        }
         # a frozen panel stops writing alive.txt: close it so the next check starts a fresh one
         if ($script:beat % 15 -eq 0) {
             $af = Join-Path $here 'alive.txt'; $pp = @(Get-PanelProc)
             if ($pp.Count -and (Test-Path $af) -and ((Get-Date) - (Get-Item $af).LastWriteTime).TotalSeconds -gt 60 -and @($pp | Where-Object { ((Get-Date) - $_.CreationDate).TotalSeconds -gt 90 }).Count) {
-                try { Add-Content (Join-Path $here 'panel-errors.log') ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  The panel froze and was restarted') } catch { }
+                try { Add-Content (Join-Path $here 'panel-errors.log') ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  BGC froze and was restarted') } catch { }
                 Stop-Panel; Start-Sleep -Milliseconds 500; Start-Panel
             }
         }

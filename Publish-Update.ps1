@@ -1,5 +1,6 @@
 # For the maintainer: publishes an update with notes. Double-click Publish-Update.bat to use it.
-# It checks the changed files for private details, adds the notes to CHANGELOG.md, then commits, tags and pushes.
+# It checks the changed files for private details, lets you write the notes in Notepad, then commits and pushes.
+# GitHub makes the release, with your notes and the download, a minute later.
 param([string]$Version, [string[]]$Notes, [switch]$Yes)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -48,8 +49,11 @@ if (-not $Version) { $Version = Read-Host "Version number (Enter for $next)"; if
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { Stop-Here 'A version number looks like 1.0.1.' }
 if ($log -match "(?m)^## $([regex]::Escape($Version)) ") { Stop-Here "Version $Version is already out." }
 if (-not $Notes) {
-    Write-Host "What changed? One note per line. Press Enter on an empty line when you're done."
-    $Notes = @(); while ($true) { $n = Read-Host ' -'; if (-not $n) { break }; $Notes += $n }
+    $draft = Join-Path $PWD 'notes-draft.txt'      # stays on this PC
+    if (-not (Test-Path $draft)) { [IO.File]::WriteAllText($draft, "# What's new in this version? One note per line. Lines starting with # are left out.`r`n# Save and close Notepad when you're done.`r`n`r`n", $enc) }
+    Start-Process notepad.exe -ArgumentList ('"' + $draft + '"') -Wait
+    $Notes = @([IO.File]::ReadAllLines($draft) | ForEach-Object { $_.Trim() -replace '^[-*]\s+', '' } | Where-Object { $_ -and $_ -notlike '#*' })
+    Write-Host ''; Write-Host "Version $Version"; $Notes | ForEach-Object { Write-Host " - $_" }; Write-Host ''
 }
 if (-not @($Notes).Count) { Stop-Here 'An update needs at least one note.' }
 foreach ($n in $Notes) { foreach ($k in $rules.Keys) { if ($n -match $rules[$k]) { Stop-Here "That note looks like it has $k in it." } } }
@@ -57,13 +61,14 @@ if (-not $Yes -and (Read-Host "Publish $Version to GitHub, where anyone can see 
 
 $entry = "## $Version - $(Get-Date -Format 'yyyy-MM-dd')`n`n" + ((@($Notes) | ForEach-Object { "- $_" }) -join "`n") + "`n`n"
 [IO.File]::WriteAllText((Join-Path $PWD 'CHANGELOG.md'), $log.Insert($now.Index, $entry), $enc)
-$page = Join-Path $PWD 'Panel/panel.html'; $html = [IO.File]::ReadAllText($page)
-[IO.File]::WriteAllText($page, [regex]::Replace($html, 'Blunder Game Control [\d.]+, build [\w.]+', "Blunder Game Control $Version, build $(Get-Date -Format 'yyyy.MM.dd')"), $enc)
+$page = Join-Path $PWD 'Panel/about.json'; $a = [IO.File]::ReadAllText($page)
+$a = [regex]::Replace($a, '"version": "[^"]*"', '"version": "' + $Version + '"'); $a = [regex]::Replace($a, '"build": "[^"]*"', '"build": "' + (Get-Date -Format 'yyyy.MM.dd') + '"')
+[IO.File]::WriteAllText($page, $a, $enc)
 [void](Invoke-Git add -A)
 $msg = "$Version`n`n" + ((@($Notes) | ForEach-Object { "- $_" }) -join "`n")
 $tmp = [IO.Path]::GetTempFileName(); [IO.File]::WriteAllText($tmp, $msg, $enc)
 $o = Invoke-Git commit -q -F $tmp; Remove-Item $tmp; if ($code) { Stop-Here ($o -join "`n") }
-[void](Invoke-Git tag "v$Version")
-$o = Invoke-Git push origin HEAD:main "v$Version"
-if ($code) { Write-Host ($o -join "`n"); Write-Host "Saved on this PC, but GitHub did not take it. Fix the problem above, then run:  git push origin HEAD:main v$Version" -ForegroundColor Yellow; exit 1 }
-Write-Host ''; Write-Host "Version $Version is out." -ForegroundColor Green
+$o = Invoke-Git push origin HEAD:main
+if ($code) { Write-Host ($o -join "`n"); Write-Host "Saved on this PC, but GitHub did not take it. Fix the problem above, then run:  git push origin HEAD:main" -ForegroundColor Yellow; exit 1 }
+Write-Host ''; Remove-Item (Join-Path $PWD 'notes-draft.txt') -ErrorAction SilentlyContinue
+Write-Host "Version $Version is out. The download shows up on GitHub in about a minute." -ForegroundColor Green

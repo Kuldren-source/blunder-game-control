@@ -1,8 +1,8 @@
 @echo off
 title Use the phone app anywhere
-REM Gives the PHONE page of the panel its own web address through Tailscale Funnel, so a paired phone works
+REM Gives the PHONE page of BGC its own web address through Tailscale Funnel, so a paired phone works
 REM from any network with no app on the phone and no router changes. Run with "off" to turn it off.
-REM Only the phone page is shared. The full panel, settings and passwords stay on this PC.
+REM Only the phone page is shared. The full app, settings and passwords stay on this PC.
 set MODE=%~1
 net session >nul 2>&1
 if errorlevel 1 (
@@ -36,7 +36,7 @@ echo If a link shows up below, open it, allow Funnel, and come back here.
 if errorlevel 1 goto bad
 "%TS%" funnel status --json > "%~dp0Panel\anywhere.json"
 echo.
-echo Done. Go back to the panel and scan the QR code. A brand new address can take a few minutes to start working.
+echo Done. Go back to BGC and scan the QR code. A brand new address can take a few minutes to start working.
 timeout /t 20
 exit /b
 :off

@@ -1,8 +1,9 @@
 # Backs up one game (-Id vrising) or every game that has backups on (-Id all).
-# Folders, location and how many copies to keep are set in the control panel.
+# Folders, location and how many copies to keep are set in BGC.
 param([string]$Id = 'all')
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$cfg  = Get-Content (Join-Path $here 'servers.json') -Raw | ConvertFrom-Json
+. (Join-Path $here 'Panel-Common.ps1')
+$cfg  = Read-Settings (Join-Path $here 'servers.json')
 $log  = Join-Path $here 'actions.log'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $lock = New-Object Threading.Mutex($false, 'BlunderPanelBackup')

@@ -1,8 +1,8 @@
-# When a version tag is pushed, makes a GitHub release from that version's notes in CHANGELOG.md
+# When main gets a version that has no release yet, makes one from that version's notes in CHANGELOG.md
 name: Release
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 permissions:
   contents: write
 jobs:
@@ -14,7 +14,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v=$(jq -r .version Panel/about.json)
+          if gh release view "v$v" >/dev/null 2>&1; then echo "$v is already out"; exit 0; fi
           awk -v v="$v" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then echo "No notes for $v in CHANGELOG.md"; exit 1; fi
           git archive --format=zip --prefix=BlunderGameControl/ -o blunder-game-control.zip HEAD -- Start-Panel.bat Enable-Anywhere.bat Enable-GameTraffic.bat Enable-PhoneAccess.bat Panel README.md LICENSE CHANGELOG.md
-          gh release create "$GITHUB_REF_NAME" blunder-game-control.zip --title "Version $v" --notes-file notes.md
+          gh release create "v$v" blunder-game-control.zip --target "$GITHUB_SHA" --title "Version $v" --notes-file notes.md

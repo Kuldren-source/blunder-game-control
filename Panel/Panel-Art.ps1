@@ -1,6 +1,7 @@
 # Downloads each game's own store picture from Steam into the art folder, for the panel only.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$cfg  = Get-Content (Join-Path $here 'servers.json') -Raw | ConvertFrom-Json
+. (Join-Path $here 'Panel-Common.ps1')
+$cfg  = Read-Settings (Join-Path $here 'servers.json')
 $dir  = Join-Path $here 'art'
 if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
