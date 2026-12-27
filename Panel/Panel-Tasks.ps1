@@ -4,6 +4,7 @@ param([ValidateSet('list', 'apply')][string]$Mode = 'list', [switch]$Ask, [switc
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path; $root = Split-Path -Parent $here
 $inv = [Globalization.CultureInfo]::InvariantCulture; $enc = New-Object Text.UTF8Encoding($false)
 . (Join-Path $here 'Panel-Common.ps1')
+$gamesDir = $root.ToLower(); try { $gamesDir = (Get-GamesDir (Read-Settings (Join-Path $here 'servers.json')) $root).ToLower() } catch { }
 $listFile = Join-Path $here 'win-tasks.json'; $askFile = Join-Path $here 'win-change.json'; $doneFile = Join-Path $here 'win-result.json'
 function Save-Json($file, $data) { Save-Text $file (ConvertTo-Json $data -Depth 6) }
 function Get-Kind($t) {
@@ -12,7 +13,7 @@ function Get-Kind($t) {
     if ($a -match '(?i)shutdown(\.exe)?["\s]+.*[/-]r|Restart-Computer') { return 'Restarts the PC' }
     if ($a -match '(?i)backup') { return 'Backs up' }
     if ($a -match '(?i)Midday-Update') { return 'Updates and restarts games' }
-    if ($a.ToLower().Contains($root.ToLower() + '\')) { $m = [regex]::Match($a, '([^\\"]+\.(ps1|bat|cmd|exe))["\s]*[^\\]*$'); return 'Runs ' + $m.Groups[1].Value }
+    if ($a.ToLower().Contains($root.ToLower() + '\') -or $a.ToLower().Contains($gamesDir + '\')) { $m = [regex]::Match($a, '([^\\"]+\.(ps1|bat|cmd|exe))["\s]*[^\\]*$'); return 'Runs ' + $m.Groups[1].Value }
     ''
 }
 function Test-Timed($g) { $g.StartBoundary -and "$($g.CimClass.CimClassName)" -match 'Daily|Weekly' }

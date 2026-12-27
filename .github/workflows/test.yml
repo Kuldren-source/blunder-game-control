@@ -8,10 +8,18 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Build the installer
+        shell: bash
+        run: bash installer/build.sh
+      - name: Install, update and uninstall with Setup.exe
+        if: always()
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File test\Test-Install.ps1
       - name: Try everything with a stand-in game server
+        if: always()
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File test\Test-BGC.ps1
       - name: Install and run a real Valheim server from its preset

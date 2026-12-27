@@ -3,7 +3,7 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $here
 . (Join-Path $here 'Panel-Common.ps1')
 $cfg  = Read-Settings (Join-Path $here 'servers.json')
-$ids  = @(foreach ($s in $cfg.servers) { $m = Get-ServerManifest (Get-ServerFolder $s $root); if ($m) { $m.BaseName.Substring(12) } }) | Select-Object -Unique
+$ids  = @(foreach ($s in $cfg.servers) { $m = Get-ServerManifest (Get-ServerFolder $s (Get-GamesDir $cfg $root)); if ($m) { $m.BaseName.Substring(12) } }) | Select-Object -Unique
 $found = @{}
 # wait for any running SteamCMD (a server updating itself) to finish first
 $until = (Get-Date).AddMinutes(10)

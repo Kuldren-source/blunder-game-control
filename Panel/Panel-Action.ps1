@@ -10,7 +10,8 @@ $s    = $cfg.servers | Where-Object { $_.id -eq $Id }
 $log  = Join-Path $here 'actions.log'
 function Say($m) { Add-Content -Path $log -Value ("{0}  {1}: {2}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $s.name, $m) }
 if (-not $s -or (-not $s.start -and $Action -notin 'apply', 'update')) { exit 1 }
-$flag   = Join-Path $root ($s.id + '.paused')
+$games  = Get-GamesDir $cfg $root
+$flag   = Get-Flag $s $games
 $script = ''; if ($s.start) { $script = Split-Path -Leaf $s.start }
 
 function Get-Server { @(Get-Process -Name $s.process -ErrorAction SilentlyContinue) }
@@ -44,7 +45,7 @@ function Write-Pending {
 }
 
 if ($Action -eq 'update') {
-    $folder = Get-ServerFolder $s $root; $mf = Get-ServerManifest $folder
+    $folder = Get-ServerFolder $s $games; $mf = Get-ServerManifest $folder
     if (-not $mf) { Say 'cannot update: no Steam install found. Set its server folder in BGC.'; exit 1 }
     if (-not (Test-Path $steamCmd)) { Say 'cannot update: SteamCMD is not installed. Get it from the App tab.'; exit 1 }
     $app = $mf.BaseName.Substring(12); $was = Get-Build $mf

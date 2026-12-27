@@ -29,6 +29,29 @@ function Close-Games($list) {
     # programs started from here copy this setting, and a game that ignores Ctrl+C could never be closed cleanly again
     [void][Bgc.Con]::SetConsoleCtrlHandler([IntPtr]::Zero, $false)
 }
+function Get-GamesDir($cfg, $root) {
+    # the folder new servers go in. Older setups kept them next to the Panel folder
+    if ($cfg.PSObject.Properties['gamesRoot'] -and $cfg.gamesRoot) { return ([string]$cfg.gamesRoot).TrimEnd('\') }
+    $root
+}
+function Get-Flag($s, $games) { $d = $games; if ($s.start) { $d = Split-Path -Parent $s.start }; Join-Path $d ($s.id + '.paused') }
+function Test-Dir([string]$p) {
+    # '' if a folder is a sensible place for game servers, or the reason it is not
+    if ($p -notmatch '^[A-Za-z]:\\[^\\]' -or $p -match '\\\.\.?(\\|$)' -or $p -match '\\\\') { return 'Pick a folder on a drive in this PC, like D:\GameServers.' }
+    if ($p.Substring(2) -match '[%&|<>^!"*?:/]') { return 'That folder has a character start scripts cannot use. Letters, numbers, spaces and dashes are fine.' }
+    if ($p.Length -gt 100) { return 'That folder name is too long. Pick a shorter one.' }
+    foreach ($w in $env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData) { if ($w -and ($p + '\').ToLower().StartsWith($w.ToLower() + '\')) { return 'Windows protects that folder. Pick one like D:\GameServers.' } }
+    try { $d = New-Object IO.DriveInfo($p.Substring(0, 1)); if (-not $d.IsReady -or $d.DriveType -ne 'Fixed') { return 'Pick a drive that is built into this PC. Network and removable drives can stop servers mid-game.' } } catch { return 'That drive is not there.' }
+    ''
+}
+function Test-Movable($cfg, $s, [string]$from, [string]$root) {
+    # refuses to move a folder that holds more than this one server
+    $f = ($from.TrimEnd('\') + '\').ToLower(); $no = 'its folder holds other things too, so BGC will not move it. Check Server folder in its options.'
+    if ($f -notmatch '^[a-z]:\\[^\\]') { return $no }
+    $keep = @($root, (Get-GamesDir $cfg $root), $env:SystemRoot, $env:ProgramFiles, $env:USERPROFILE, (Split-Path -Parent $steamCmd)) + @($cfg.servers | Where-Object { $_.id -ne $s.id -and $_.folder } | ForEach-Object { $_.folder })
+    foreach ($k in $keep) { if ($k -and (($k.TrimEnd('\') + '\').ToLower().StartsWith($f))) { return $no } }
+    ''
+}
 function Get-ServerFolder($s, $root) {
     # where Steam installed this server: the folder in its settings, or the one its start script names
     $try = @()
