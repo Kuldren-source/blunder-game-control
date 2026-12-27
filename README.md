@@ -1,8 +1,8 @@
 # Blunder Game Control
 
-One panel for running game servers on a Windows PC at home. It shows what is up, who is connected and how much traffic each game uses, and it handles restarts, updates and backups.
+One place to run game servers on a Windows PC at home. It shows what is up, who is connected and how much traffic each game uses, and it handles restarts, updates and backups.
 
-It runs on your own PC. There is no account to create and nothing hosted by me.
+It runs on your own PC. There is no account to create and nothing hosted by me. [How it works](docs/HOW-IT-WORKS.md) covers what it does under the hood, how it is secured and what it connects to.
 
 ## What it does
 
@@ -12,7 +12,7 @@ It runs on your own PC. There is no account to create and nothing hosted by me.
 - Scheduled game and PC restarts that can wait until nobody is playing
 - See and change the restart and backup jobs already in Windows Task Scheduler
 - A server rating and an estimate of how many players your PC can carry
-- Edit supported games' server settings from the panel
+- Edit supported games' server settings from BGC
 - Discord alerts, if you add your own webhook
 - A phone version you pair with a QR code
 
@@ -30,7 +30,7 @@ BGC can download SteamCMD, Valve's server installer, for you.
 1. [Download the latest version](https://github.com/Kuldren-source/blunder-game-control/releases/latest/download/blunder-game-control.zip) and unzip it into a folder of its own, such as `C:\GameServers`.
 2. Double-click `Start-Panel.bat`. Windows may warn you about a file from the internet. Choose More info, then Run anyway.
 3. Press Add a server, pick your game, and choose "Make one for me". If it asks for SteamCMD, press Install it.
-4. Press Start. The first start downloads the server, so give it time.
+4. Press Start. BGC downloads that game's server from Steam, then runs it. This is the server your friends join, not the game itself. Give it time, since some are large.
 5. In the cogwheel, pick a backup folder on another drive and turn on Start with Windows.
 
 Friends outside your home also need the game's ports forwarded on your router to this PC. Each server's ports are shown next to its name.
@@ -51,7 +51,7 @@ Optional extras:
 
 Your settings, player history, webhooks and paired phones are saved in the `Panel` folder on your PC. The `.gitignore` keeps them out of Git. Don't share that folder with anyone, because it can hold passwords and player addresses.
 
-The panel contacts these services: Steam and api.steamcmd.net for updates and game art, api.ipify.org to find your public address, and Discord if you turn alerts on, and GitHub once a day to see if there is a new version.
+BGC contacts Steam and api.steamcmd.net for updates and game art, api.ipify.org to find your public address, Discord if you turn alerts on, and GitHub once a day to see if there is a new version.
 
 ## Taking it off
 
