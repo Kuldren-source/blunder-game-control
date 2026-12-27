@@ -23,7 +23,7 @@ It is set up around Conan Exiles, Enshrouded, Palworld, V Rising, Valheim, VEIN 
 
 ## Set it up
 
-1. Download the zip from the latest [release](https://github.com/Kuldren-source/blunder-game-control/releases) and unzip it into a folder of its own, such as `C:\GameServers`.
+1. [Download the zip](https://github.com/Kuldren-source/blunder-game-control/archive/refs/heads/main.zip) and unzip it into a folder of its own, such as `C:\GameServers`.
 2. Double-click `Start-Panel.bat`.
 3. Use the cogwheel to add your servers and pick a backup folder.
 
