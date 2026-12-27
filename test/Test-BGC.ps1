@@ -67,6 +67,32 @@ Check 'restarts itself after an update' (Wait-For { $n = (Get-BgcProc).ProcessId
 $tray = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList ('-NoProfile -STA -ExecutionPolicy Bypass -File "' + $root + '\Panel\Panel-Tray.ps1"'); Start-Sleep 8
 Check 'tray stays running' (-not $tray.HasExited); Get-BgcProc | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Check 'tray brings BGC back if it stops' (Wait-For { Get-Token } 80)
+
+# --- moving servers. D: is a second drive on the test machine
+$st = Api '/api/settings'; $st.servers[0].folder = $game; [void](Api '/api/settings' $st); [void](Wait-For { $q = Get-Status; $q -and -not $q.moving } 20)
+[void](New-NetFirewallRule -DisplayName 'BGC Test Rule' -Direction Inbound -Program "$game\FakeGameServer.exe" -Action Allow)
+foreach ($w in @('C:\Windows\Games', 'windows'), @('Q:\Games', 'missing drive'), @("$game\inside", 'its own folder'), @('D:\Bad%Name', 'bad character'), @('D:\', 'bare drive')) { $e = (Api '/api/move' @{ to = $w[0]; all = $false; ids = @('fake') }).error; Check "move refuses: $($w[1])" ([bool]$e) }
+$go = { -not (Get-Status).moving -and (Get-Status).move -and (Get-Status).move.state -ne 'working' }
+[void](Api '/api/start/fake' ''); [void](Wait-For $up 40); [void](Wait-For $free 30); $n0 = (Get-Content "$game\closed-properly.txt").Length; $sv = (Get-FileHash "$game\saves\world.sav").Hash
+# a file held open must not cost anything
+$hold = [IO.File]::Open("$game\server.json", 'Open', 'Read', 'None')
+$r = Api '/api/move' @{ to = 'D:\Moved Games'; all = $false; ids = @('fake') }; [void](Wait-For $go 150); $hold.Close(); $m = (Get-Status).move
+Check 'a failed move says so' ($m.state -eq 'failed') "$($r.error) $($m.msg)"; Write-Host "      $($m.msg)"
+Check 'a failed move leaves the server in place and running' ((Test-Path "$game\FakeGameServer.exe") -and -not (Test-Path 'D:\Moved Games\fake') -and -not (Test-Path 'D:\Moved Games\fake.moving') -and (Wait-For $up 40)); [void](Wait-For $free 30)
+$r = Api '/api/move' @{ to = 'D:\Moved Games'; all = $false; ids = @('fake') }; $b = (Api '/api/stop/fake' '').error; Check 'other actions wait during a move' ($b -match 'being moved') $b
+[void](Wait-For $go 180); $m = (Get-Status).move; Write-Host "      $($m.msg)"; $new = 'D:\Moved Games\fake'
+Check 'moves to another drive' ($m.state -eq 'done' -and (Test-Path "$new\FakeGameServer.exe") -and -not (Test-Path $game)) "$($r.error) $($m.msg)"
+Check 'save survived the move' ((Test-Path "$new\saves\world.sav") -and (Get-Item "$new\saves\world.sav").Length -eq 200000)
+Check 'running again from the new place' (Wait-For { (Get-Process FakeGameServer -ErrorAction SilentlyContinue).Path -eq "$new\FakeGameServer.exe" } 40)
+$s1 = (Api '/api/settings').servers[0]; Check 'settings follow it' ($s1.folder -eq $new -and @($s1.saves)[0] -eq "$new\saves" -and @($s1.configs)[0].path -eq "$new\server.json" -and $s1.start -eq 'D:\Moved Games\Start-Fake.bat') (ConvertTo-Json $s1 -Compress)
+Check 'start script follows it' ((Get-Content 'D:\Moved Games\Start-Fake.bat' -Raw) -match 'D:\\Moved Games\\fake"' -and (Get-Content 'D:\Moved Games\Start-Fake.bat' -Raw) -notmatch 'BGC Test')
+Check 'your own old script points to the new one' ((Get-Content "$root\Start-Fake.bat" -Raw) -match 'call "D:\\Moved Games\\Start-Fake.bat"')
+Check 'firewall rule follows it' ((Get-NetFirewallRule -DisplayName 'BGC Test Rule' | Get-NetFirewallApplicationFilter).Program -eq "$new\FakeGameServer.exe")
+[void](Wait-For $free 30); $r = Api '/api/move' @{ to = 'D:\All Games'; all = $true; ids = @() }; [void](Wait-For $go 180); $m = (Get-Status).move; Write-Host "      $($m.msg)"
+Check 'moves everything, within one drive' ($m.state -eq 'done' -and (Test-Path 'D:\All Games\fake\FakeGameServer.exe') -and (Get-Status).gamesRoot -eq 'D:\All Games') "$($r.error) $($m.msg)"
+Check 'still running after that' (Wait-For { (Get-Process FakeGameServer -ErrorAction SilentlyContinue).Path -like 'D:\All Games\*' } 40); [void](Wait-For $free 30)
+$r = Api '/api/stop/fake' ''; Check 'stops and restarts normally after a move' (Wait-For { -not (& $up) } 60) $r.error; [void](Wait-For $free 30); [void](Api '/api/backup/fake' ''); Check 'backs up from the new place' (Wait-For { @(Get-ChildItem (Join-Path (Api '/api/settings').backup.root 'Fake\*.zip')).Count -ge 2 } 60) (Api '/api/settings').backup.root
+Remove-NetFirewallRule -DisplayName 'BGC Test Rule' -ErrorAction SilentlyContinue
 # a cut-off save must not lose the settings
 Get-Process -Id $tray.Id -ErrorAction SilentlyContinue | Stop-Process -Force; Get-BgcProc | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Start-Sleep 2
 [IO.File]::WriteAllText("$root\Panel\servers.json", '{"port":87'); [void](Start-Bgc $root); [void](Wait-For { Get-Token } 60); Check 'damaged settings fall back to the last good copy' (@((Get-Status).servers).Count -ge 1 -or (Test-Path "$root\Panel\servers.json.bak"))

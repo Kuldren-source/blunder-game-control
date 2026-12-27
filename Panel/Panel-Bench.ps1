@@ -1,5 +1,5 @@
 # Measures this PC for its BGC rating: one CPU core's real speed, and how fast the games drive writes.
-# Takes a few seconds. Writes a 512 MB test file next to the panel and deletes it again.
+# Takes a few seconds. Writes a 512 MB test file in the games folder and deletes it again.
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $inv = [Globalization.CultureInfo]::InvariantCulture
 Add-Type -TypeDefinition @'
@@ -20,7 +20,9 @@ public static class BgcBench {
         finally { try { File.Delete(file); } catch { } } }
 }
 '@
+. (Join-Path $here 'Panel-Common.ps1')
+$dir = $here; try { $x = Get-GamesDir (Read-Settings (Join-Path $here 'servers.json')) (Split-Path -Parent $here); if (Test-Path -LiteralPath $x) { $dir = $x } } catch { }      # the drive the servers are on
 $g = [BgcBench]::Ghz(); $w = 0.0
-$free = (New-Object IO.DriveInfo($here.Substring(0, 1))).AvailableFreeSpace
-if ($free -gt 5GB) { try { $w = [BgcBench]::Write((Join-Path $here 'bench.tmp')) } catch { } }
+$free = (New-Object IO.DriveInfo($dir.Substring(0, 1))).AvailableFreeSpace
+if ($free -gt 5GB) { try { $w = [BgcBench]::Write((Join-Path $dir 'bgc-speed-test.tmp')) } catch { } }
 [IO.File]::WriteAllText((Join-Path $here 'bench.json'), [string]::Format($inv, '{{"ghz":{0:0.00},"write":{1:0},"at":"{2}"}}', $g, $w, (Get-Date -Format 's')))

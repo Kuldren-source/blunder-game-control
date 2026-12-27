@@ -1,5 +1,15 @@
 # What's new
 
+## 1.2.0 - 2026-12-27
+
+- One-file installer: run Setup, pick the drive and folder for your servers, and you're ready to add a game
+- Setup gets SteamCMD for you, and can add a desktop icon and start BGC with Windows
+- Move one server, or all of them, to another folder or drive from inside BGC
+- Moves are checked before the old copy is removed, and a failed move leaves the server where it was
+- Pick a different drive for each server when you add it
+- Uninstall from Windows Settings. Your servers and backups are kept
+- New "How it works" page, pictures and step-by-step instructions
+
 ## 1.1.0 - 2026-12-27
 
 - Pick a game and BGC installs and sets up its server for you

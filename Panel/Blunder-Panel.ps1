@@ -6,9 +6,11 @@ $root = Split-Path -Parent $here
 $cfgFile = Join-Path $here 'servers.json'
 . (Join-Path $here 'Panel-Common.ps1')
 if (-not (Test-Path -LiteralPath $cfgFile) -and -not (Test-Path -LiteralPath "$cfgFile.bak")) {
-    # first run: no servers yet, and backups go next to the Panel folder
-    Save-Text $cfgFile (ConvertTo-Json ([ordered]@{ port = 8787; closeToTray = $true; uploadMbps = 0
-        backup = [ordered]@{ root = (Join-Path $root 'Backups'); keep = 14; staleHours = 36; everyHours = 0 }
+    # first run: no servers yet. The installer leaves the folder you picked in games-folder.txt
+    $gd = $root; $gf = Join-Path $here 'games-folder.txt'
+    if (Test-Path $gf) { $x = ([IO.File]::ReadAllText($gf)).Trim().TrimEnd('\'); if (-not (Test-Dir $x)) { $gd = $x } }
+    Save-Text $cfgFile (ConvertTo-Json ([ordered]@{ port = 8787; closeToTray = $true; uploadMbps = 0; gamesRoot = $gd
+        backup = [ordered]@{ root = (Join-Path $gd 'Backups'); keep = 14; staleHours = 36; everyHours = 0 }
         schedule = [ordered]@{ backupAt = ''; pcAt = ''; waitEmpty = $true }; servers = @() }) -Depth 8)
 }
 $about = @{ version = ''; build = ''; note = ''; link = ''; repo = '' }
@@ -16,17 +18,19 @@ try { $j = [IO.File]::ReadAllText((Join-Path $here 'about.json')) | ConvertFrom-
 function Read-Config {
     # adds settings that newer versions need, without touching what is already there
     $c = Read-Settings $cfgFile
+    if (-not $c.PSObject.Properties['gamesRoot'] -or -not $c.gamesRoot) { $c | Add-Member -NotePropertyName gamesRoot -NotePropertyValue $root -Force }
+    $script:gamesDir = Get-GamesDir $c $root
     $known = @{ vrising = 'vrising\logs\VRisingServer.log'; enshrouded = 'enshrouded\logs\enshrouded_server.log'; conan = 'conan\ConanSandbox\Saved\Logs\ConanSandbox.log'; windrose = 'windrose\R5\Saved\Logs\R5.log'; vein = 'vein\Vein\Saved\Logs\Vein.log'; palworld = ''; valheim = '' }
     if (-not $c.PSObject.Properties['closeToTray']) { $c | Add-Member -NotePropertyName closeToTray -NotePropertyValue $true }
     if (-not $c.PSObject.Properties['uploadMbps']) { $c | Add-Member -NotePropertyName uploadMbps -NotePropertyValue 0 }
     if (-not $c.PSObject.Properties['schedule']) { $c | Add-Member -NotePropertyName schedule -NotePropertyValue ([pscustomobject]@{ backupAt = ''; pcAt = ''; waitEmpty = $true }) }
     foreach ($s in $c.servers) {
-        if (-not $s.PSObject.Properties['log']) { $l = ''; if ($known[$s.id]) { $l = Join-Path $root $known[$s.id] }; $s | Add-Member -NotePropertyName log -NotePropertyValue $l }
+        if (-not $s.PSObject.Properties['log']) { $l = ''; if ($known[$s.id]) { $l = Join-Path $gamesDir $known[$s.id] }; $s | Add-Member -NotePropertyName log -NotePropertyValue $l }
         if (-not $s.PSObject.Properties['joinPort']) { $jp = @{ vrising = 9876; enshrouded = 15637; conan = 7777; vein = 7779; valheim = 2456; palworld = 8211 }[$s.id]; $s | Add-Member -NotePropertyName joinPort -NotePropertyValue ([int]$jp) }
         if (-not $s.PSObject.Properties['autoUpdate']) { $s | Add-Member -NotePropertyName autoUpdate -NotePropertyValue $false }
         if (-not $s.PSObject.Properties['dailyAt']) { $s | Add-Member -NotePropertyName dailyAt -NotePropertyValue '' }
         if (-not $s.PSObject.Properties['folder']) { $s | Add-Member -NotePropertyName folder -NotePropertyValue '' }
-        if (-not $s.folder -or -not (Get-ServerManifest $s.folder)) { $s.folder = [string](Get-ServerFolder $s $root) }
+        if (-not $s.folder -or -not (Get-ServerManifest $s.folder)) { $s.folder = [string](Get-ServerFolder $s $gamesDir) }
     }
     $c
 }
@@ -297,7 +301,7 @@ function Update-Board {
         $e = $state[$s.id]; if (-not $e.running -and -not $s.start) { continue }
         if ($e.running) { $c = Get-PlayerCount $s.id; $t = ':green_circle: **' + $s.name + '**'; if ($c) { $t += '  ' + $c.now; if ($c.max) { $t += '/' + $c.max }; $t += ' on' }
             if ($online.ContainsKey($s.id) -and $online[$s.id].Count) { $t += ': ' + ((@($online[$s.id].Values) | ForEach-Object { Protect-Text $_.name }) -join ', ') }; $t }
-        elseif (Test-Path (Join-Path $root ($s.id + '.paused'))) { ':white_circle: **' + $s.name + '**  paused' } else { ':red_circle: **' + $s.name + '**  down' }
+        elseif (Test-Path (Get-Flag $s $gamesDir)) { ':white_circle: **' + $s.name + '**  paused' } else { ':red_circle: **' + $s.name + '**  down' }
     }) -join "`n"
     if ($lines -eq $board.text -and $board.url -eq $discord.main -and $board.id) { return }
     $b = @{ username = 'Blunder Game Control'; embeds = @(@{ title = 'Server status'; description = $lines; color = $colors.info; footer = @{ text = 'Changed' }; timestamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }) }
@@ -348,7 +352,7 @@ function Update-Newer {
     elseif ((Get-Date) -ge $newer.next) { $newer.next = (Get-Date).AddHours(24); $newer.task = $http.GetStringAsync("https://raw.githubusercontent.com/$($about.repo)/main/Panel/about.json") }
 }
 $reboot = @{ at = $null; by = '' }
-function Request-Reboot($who) { $reboot.at = (Get-Date).AddSeconds(15); $reboot.by = $who }
+function Request-Reboot($who) { if ($move.on) { return }; $reboot.at = (Get-Date).AddSeconds(15); $reboot.by = $who }
 function Update-Self {
     $now = Get-Stamp
     if ($now -eq $stamp0) { $script:newStamp = ''; return }
@@ -368,6 +372,43 @@ function Update-Reboot {
     Add-Content (Join-Path $here 'actions.log') ("{0}  {1}: restarting the PC, asked for from {2}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), [Environment]::MachineName, $by)
     Send-Event 'status' '' 'Restarting the PC. Servers should be back in a few minutes.' 'warn'
     [void](Start-Hidden (Join-Path $here 'Panel-Reboot.ps1') '')
+}
+# ---------- moving servers to another folder ----------
+$move = @{ on = $false; state = $null; read = [DateTime]::MinValue; cfgAt = [DateTime]::MinValue; proc = $null }; $moveFile = Join-Path $here 'move-state.json'; $pickJob = $null
+function Get-Drives { foreach ($d in [IO.DriveInfo]::GetDrives()) { if ($d.DriveType -eq 'Fixed' -and $d.IsReady) { @{ name = $d.Name.Substring(0, 2); free = [double]$d.AvailableFreeSpace; total = [double]$d.TotalSize } } } }
+function Update-Move {
+    # Panel-Move.ps1 does the work and is the only one that writes settings while it runs
+    $f = Get-Item $moveFile -ErrorAction SilentlyContinue
+    if (-not $f) { if (-not ($move.proc -and -not $move.proc.HasExited)) { $move.on = $false }; $move.state = $null; return }
+    if ($f.LastWriteTimeUtc -ne $move.read) { try { $move.state = [IO.File]::ReadAllText($moveFile) | ConvertFrom-Json; $move.read = $f.LastWriteTimeUtc } catch { return } }
+    $was = $move.on; $on = $false
+    if ($move.state.state -eq 'working') {
+        $p = Get-Process -Id ([int]$move.state.pid) -ErrorAction SilentlyContinue; $on = [bool]($p -and $p.ProcessName -match 'powershell|pwsh')
+        if (-not $on) { $move.state = [pscustomobject]@{ state = 'failed'; name = ''; step = ''; pct = 0; msg = 'The move stopped partway, maybe because the PC restarted. Anything not finished is still in its old folder. You can start the move again.'; at = $move.state.at } }
+    }
+    $move.on = $on; $t = (Get-Item $cfgFile).LastWriteTimeUtc
+    if (($on -or $was) -and $t -ne $move.cfgAt) { $move.cfgAt = $t; $script:cfg = Read-Config; Start-Scan; Update-Backups; foreach ($s in $cfg.servers) { Update-Build $s } }
+    if ($was -and -not $on) { Update-Sample; Update-Capacity }
+}
+function Start-Move($m) {
+    # returns '' once the move is under way, or the reason it cannot start
+    if ($move.on) { return 'A move is already running.' }
+    if (Test-Work) { return 'Something is still running. Try again in a minute.' }
+    $to = ([string]$m.to).Trim().TrimEnd('\'); $why = Test-Dir $to; if ($why) { return $why }
+    $all = [bool]$m.all; $list = @($cfg.servers | Where-Object { $all -or @($m.ids) -contains $_.id })
+    if ($all -and $to -eq $gamesDir) { return 'Your servers are already in that folder.' }
+    if (-not $all -and -not $list.Count) { return 'Pick a server to move.' }
+    $tl = ($to + '\').ToLower()
+    foreach ($s in $list) {
+        $from = ([string]$s.folder).TrimEnd('\'); $why = Test-Movable $cfg $s $from $root; if ($why) { return "$($s.name): $why" }
+        if ($tl.StartsWith($from.ToLower() + '\')) { return "That is inside $($s.name)'s own folder. Pick another one." }
+        if (-not $all -and (Join-Path $to (Split-Path -Leaf $from)) -eq $from) { return "$($s.name) is already in that folder." }
+    }
+    Save-Text (Join-Path $here 'move-job.json') (ConvertTo-Json @{ ids = @($list | ForEach-Object { $_.id }); to = $to; all = $all } -Depth 4)
+    Remove-Item $moveFile -Force -ErrorAction SilentlyContinue; $move.state = $null; $move.cfgAt = (Get-Item $cfgFile).LastWriteTimeUtc
+    $move.proc = Start-Hidden (Join-Path $here 'Panel-Move.ps1') ''; $move.on = $true
+    Save-Text $moveFile (ConvertTo-Json @{ pid = $move.proc.Id; state = 'working'; name = ''; step = 'Getting ready'; pct = 0; msg = ''; at = (Get-Date -Format 's') } -Compress)
+    ''
 }
 # ---------- daily schedule ----------
 $schFile = Join-Path $here 'schedule-state.json'; $schDone = @{}
@@ -393,7 +434,7 @@ function Test-Soon($key, $at) {
     Set-Done $k $day; $true
 }
 function Test-Players($id) { if (-not $cfg.schedule.waitEmpty) { return $false }; $p = Get-PlayerCount $id; [bool]($p -and $p.now -gt 0) }
-function Test-Work { (@($jobs.Values | Where-Object { -not $_.proc.HasExited }).Count + @($backupJobs.Values | Where-Object { -not $_.HasExited }).Count) -gt 0 }
+function Test-Work { $move.on -or (@($jobs.Values | Where-Object { -not $_.proc.HasExited }).Count + @($backupJobs.Values | Where-Object { -not $_.HasExited }).Count) -gt 0 }
 function Update-Schedule {
     $now = Get-Clock; $day = $now.ToString('yyyy-MM-dd', $inv)
     if ((Test-Due 'backup' $cfg.schedule.backupAt) -and -not (Test-Work)) {
@@ -469,7 +510,7 @@ function Update-Watch {
     foreach ($s in $cfg.servers) {
         $e = $state[$s.id]
         if (-not $watch.ContainsKey($s.id)) { $watch[$s.id] = @{ up = $e.running; since = $e.since; downAt = $null; told = $false }; continue }
-        $w = $watch[$s.id]; $busy = $jobs.ContainsKey($s.id) -and -not $jobs[$s.id].proc.HasExited; $paused = Test-Path (Join-Path $root ($s.id + '.paused'))
+        $w = $watch[$s.id]; $busy = $move.on -or ($jobs.ContainsKey($s.id) -and -not $jobs[$s.id].proc.HasExited); $paused = Test-Path (Get-Flag $s $gamesDir)
         if ($e.running) {
             if (-not $w.up) { if ($w.told) { Send-Event 'status' $s.id 'Back up' 'good' } else { Send-Event 'status' $s.id 'Running' 'good' } }
             elseif ($w.since -and $e.since -and $w.since -ne $e.since) { Send-Event 'status' $s.id 'Restarted' 'info' }
@@ -601,6 +642,7 @@ function Send-File($ctx, $f, $type) {
     $ctx.Response.ContentLength64 = $b.Length; Write-Out $ctx $b; $ctx.Response.Close()
 }
 function Start-Action($ctx, $act, $id, $who) {
+        if ($move.on) { return (Fail $ctx 409 'Servers are being moved right now. Try again when that is done.') }
     $js = 'application/json; charset=utf-8'
     $s = $cfg.servers | Where-Object { $_.id -eq $id }
     if (-not $s) { return (Fail $ctx 404 'Unknown server.') }
@@ -758,7 +800,7 @@ function Update-Sample {
     $m = Get-Memory
     $sys.memTotal = $m.total; $sys.memUsed = $m.total - $m.free; $sys.boot = $m.boot.ToString('s')
     if ($cpuCounter) { try { $sys.cpu = [Math]::Round($cpuCounter.NextValue(), 1) } catch { } }
-    try { $d = New-Object IO.DriveInfo($root.Substring(0, 1)); $sys.diskFree = [double]$d.AvailableFreeSpace; $sys.diskTotal = [double]$d.TotalSize } catch { }
+    try { $d = New-Object IO.DriveInfo($gamesDir.Substring(0, 1)); $sys.diskFree = [double]$d.AvailableFreeSpace; $sys.diskTotal = [double]$d.TotalSize } catch { }
 
     $nic = Get-Nic
     if ($nic) {
@@ -955,7 +997,7 @@ function Get-Status {
         $busy = $jobs.ContainsKey($s.id) -and -not $jobs[$s.id].proc.HasExited
         $act = ''; if ($busy) { $act = $jobs[$s.id].action }
         $list += @{ id = $s.id; name = $s.name; ports = $s.ports; running = $e.running; cpu = $e.cpu; mem = $e.mem; since = $e.since
-            players = $pl; hasQuery = $s.queryPort -gt 0; paused = (Test-Path (Join-Path $root ($s.id + '.paused')))
+            players = $pl; hasQuery = $s.queryPort -gt 0; paused = (Test-Path (Get-Flag $s $gamesDir))
             rate = $traffic.rate[$s.id]; art = (Test-Path (Join-Path $here ('art\' + $s.id + '.jpg')))
             joinPort = [int]$s.joinPort; build = $updates[$s.id].build; done = $done[$s.name]; dailyAt = [string]$s.dailyAt; canUpdate = [bool]$updates[$s.id].app; version = $updates[$s.id].version; latest = $updates[$s.id].latest; updateReady = [bool]$updates[$s.id].ready; canControl = [bool]$s.start; hasConfig = @(@($s.configs) | Where-Object { $_ }).Count -gt 0; backupBusy = ((Test-BackupBusy $s.id) -or (Test-BackupBusy 'all'))
              staysStopped = [bool]$s.staysStopped; busy = $busy; action = $act }
@@ -966,7 +1008,7 @@ function Get-Status {
         if ($v) { $days += @{ d = $k; rx = $v.rx; tx = $v.tx; g = $dailyGame[$k] } } else { $days += @{ d = $k; rx = 0; tx = 0; g = $null } }
     }
     $rb = $null; if ($reboot.at) { $rb = [Math]::Max(0, [int]($reboot.at - (Get-Date)).TotalSeconds) }
-    @{ newer = $newer.version; rating = $rating.data; schedule = $cfg.schedule; capacity = $capacity.data; backupScore = $backups.score; stamp = $stamp0; updAt = $updAt; checking = [bool]($updJob -and -not $updJob.HasExited); publicIp = $public.ip; rebootIn = $rb; discordOn = [bool]$discord.on; sessions = @(Get-Sessions $true); left = @($left.ToArray()); discordNote = $dcNote; now = (Get-Date).ToString('s'); host = [Environment]::MachineName; sys = $sys; servers = $list; days = $days
+    @{ move = $move.state; moving = $move.on; gamesRoot = $gamesDir; newer = $newer.version; rating = $rating.data; schedule = $cfg.schedule; capacity = $capacity.data; backupScore = $backups.score; stamp = $stamp0; updAt = $updAt; checking = [bool]($updJob -and -not $updJob.HasExited); publicIp = $public.ip; rebootIn = $rb; discordOn = [bool]$discord.on; sessions = @(Get-Sessions $true); left = @($left.ToArray()); discordNote = $dcNote; now = (Get-Date).ToString('s'); host = [Environment]::MachineName; sys = $sys; servers = $list; days = $days
        backupRunning = [bool](Test-BackupBusy 'all'); trafficOk = [bool]$traffic.ok; backupsOk = $backups.ok; backupsSlow = $scan.slow; backupRoot = $cfg.backup.root
        backups = @($backups.items); stale = $cfg.backup.staleHours; keep = $cfg.backup.keep; every = $cfg.backup.everyHours; log = @(Get-Tail (Join-Path $here 'actions.log') 12) }
 }
@@ -1025,6 +1067,7 @@ function Get-ConfigFiles($s) {
     }
 }
 function Save-Config($new) {
+    $new | Add-Member -NotePropertyName gamesRoot -NotePropertyValue $gamesDir -Force      # only a move or /api/gamesdir changes this
     if (Test-Path $cfgFile) { Copy-Item $cfgFile ($cfgFile + '.bak') -Force }
     $was = Get-Times $cfg
     Save-Text $cfgFile (ConvertTo-Json $new -Depth 8)
@@ -1066,14 +1109,16 @@ function New-StartScript($m) {
     if ($m.exe -notmatch '^[\w\-. \\]+\.exe$' -or $m.exe -match '\.\.') { throw 'The program should look like Folder\Server.exe, inside the server folder.' }
     if ($m.args -match '[%&|<>^\r\n]') { throw 'Launch options cannot use % & | < > or ^.' }
     $id = $short.ToLower(); if ([string]$m.id -match '^[a-z0-9]{1,30}$') { $id = [string]$m.id }
-    $dir = Join-Path $root $id; $bat = Join-Path $root "Start-$short.bat"
+    $base = $gamesDir; if ($m.base) { $base = ([string]$m.base).Trim().TrimEnd('\'); $why = Test-Dir $base; if ($why) { throw $why } }
+    try { if (-not (Test-Path -LiteralPath $base)) { [void](New-Item -ItemType Directory -Path $base -Force -ErrorAction Stop) } } catch { throw "Could not make $base. Pick another folder." }
+    $dir = Join-Path $base $id; $bat = Join-Path $base "Start-$short.bat"
     if ($dir -match '[%&|<>^!]') { throw 'The folder BGC is in has a character start scripts cannot use. Move it somewhere like C:\GameServers.' }
     if (Test-Path $bat) { throw "Start-$short.bat already exists. Pick it under 'I have a start script'." }
     $exe = Split-Path -Leaf $m.exe; $sub = Split-Path -Parent $m.exe; $work = $dir; if ($sub) { $work = Join-Path $dir $sub }
     $lines = '@echo off', "title $short Server", "set STEAMCMD=$steamCmd"
     if ($m.setAppId -and [string]$m.steamApp -match '^\d{3,9}$') { $lines += "set SteamAppId=$($m.steamApp)" }
     $lines += ':loop',
-        "if exist `"$root\$id.paused`" (echo Paused from Blunder Game Control. & timeout /t 10 & exit /b)",
+        "if exist `"$base\$id.paused`" (echo Paused from Blunder Game Control. & timeout /t 10 & exit /b)",
         'echo Checking for updates...', "%STEAMCMD% +force_install_dir `"$dir`" +login anonymous +app_update $($m.app) validate +quit",
         'echo Starting...', "cd /d `"$work`"", 'if not exist logs mkdir logs', "`"$exe`" $($m.args)", 'echo Server exited, restarting in 10s...', 'timeout /t 10 /nobreak', 'goto loop'
     [IO.File]::WriteAllText($bat, (($lines -join "`r`n") + "`r`n"), [Text.Encoding]::Default)
@@ -1095,10 +1140,11 @@ function Invoke-Request($ctx) {
     if ($get) {
         if ($path -eq '/api/schedule') { return (Send $ctx 200 $js (ConvertTo-Json (Get-WindowsTasks) -Depth 5 -Compress)) }
         if ($path -eq '/api/settings') { return (Send $ctx 200 $js (ConvertTo-Json $cfg -Depth 8 -Compress)) }
+        if ($path -eq '/api/browse') { $r = ''; $b = [bool]($pickJob -and -not $pickJob.HasExited); if (-not $b) { try { $r = [string]([IO.File]::ReadAllText((Join-Path $here 'picked.json')) | ConvertFrom-Json).path } catch { } }; return (Send $ctx 200 $js (ConvertTo-Json @{ busy = $b; path = $r } -Compress)) }
         if ($path -eq '/api/helpers') {
             $pr = @(Get-Process | Where-Object { $_.WorkingSet64 -gt 80MB } | Select-Object -ExpandProperty ProcessName -Unique | Sort-Object | ForEach-Object { [string]$_ })
-            $ba = @(Get-ChildItem $root -Filter 'Start-*.bat' | Where-Object { $_.Name -ne 'Start-Panel.bat' } | ForEach-Object { [string]$_.FullName })
-            return (Send $ctx 200 $js (ConvertTo-Json @{ processes = $pr; scripts = $ba; root = $root; games = $games; steam = (Test-Path $steamCmd); steamBusy = [bool]($steamJob -and -not $steamJob.HasExited); morning = (Test-Path (Join-Path $root 'Midday-Update.ps1')); startup = (Test-Path $startLnk) } -Depth 6 -Compress))
+            $ba = @(@($gamesDir, $root) | Select-Object -Unique | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'Start-*.bat' } | Where-Object { $_.Name -ne 'Start-Panel.bat' } | ForEach-Object { [string]$_.FullName })
+            return (Send $ctx 200 $js (ConvertTo-Json @{ processes = $pr; scripts = $ba; root = $gamesDir; drives = @(Get-Drives); games = $games; steam = (Test-Path $steamCmd); steamBusy = [bool]($steamJob -and -not $steamJob.HasExited); morning = (Test-Path (Join-Path $root 'Midday-Update.ps1')); startup = (Test-Path $startLnk) } -Depth 6 -Compress))
         }
         if ($path -eq '/api/discord') { return (Send $ctx 200 $js (ConvertTo-Json $discord -Depth 6 -Compress)) }
         if ($path -eq '/api/phone') { return (Send $ctx 200 $js (ConvertTo-Json (Get-PhoneInfo) -Depth 5 -Compress)) }
@@ -1111,6 +1157,13 @@ function Invoke-Request($ctx) {
         return (Send $ctx 404 'text/plain' 'Not found')
     }
     if ($ctx.Request.HttpMethod -ne 'POST') { return (Send $ctx 405 'text/plain' '') }
+    if ($move.on -and $path -match '^/api/(backup|config|settings|script|start|stop|restart|update|tray|reboot|gamesdir)(/|$)') { return (Fail $ctx 409 'Servers are being moved right now. Try again when that is done.') }
+    if ($path -eq '/api/browse') {
+        if (-not ($pickJob -and -not $pickJob.HasExited)) { Remove-Item (Join-Path $here 'picked.json') -Force -ErrorAction SilentlyContinue; $st = [string]((Read-Body $ctx) | ConvertFrom-Json).start; $a = ''; if ($st -and -not (Test-Dir $st)) { $a = '-Start "' + $st + '"' }; $script:pickJob = Start-Hidden (Join-Path $here 'Pick-Folder.ps1') $a }
+        return (Send $ctx 200 $js '{"ok":true}')
+    }
+    if ($path -eq '/api/move') { $why = Start-Move ((Read-Body $ctx) | ConvertFrom-Json); if ($why) { return (Fail $ctx 400 $why) }; return (Send $ctx 200 $js '{"ok":true}') }
+    if ($path -eq '/api/move/clear') { if (-not $move.on) { Remove-Item $moveFile -Force -ErrorAction SilentlyContinue; $move.state = $null }; return (Send $ctx 200 $js '{"ok":true}') }
     if ($path -match '^/api/backup/([a-z0-9]+)$') {
         $id = $Matches[1]
         if ($id -ne 'all' -and -not ($cfg.servers | Where-Object { $_.id -eq $id })) { return (Fail $ctx 404 'Unknown server.') }
@@ -1231,7 +1284,7 @@ Update-Capacity; Update-Rating
 # right after a reboot, start the servers that are set to start with the panel
 if (((Get-Date) - [DateTime]$sys.boot).TotalMinutes -lt 15) {
     foreach ($s in $cfg.servers) {
-        if ($s.autoStart -and $s.start -and -not $state[$s.id].running -and -not (Test-Path (Join-Path $root ($s.id + '.paused')))) {
+        if ($s.autoStart -and $s.start -and -not $state[$s.id].running -and -not (Test-Path (Get-Flag $s $gamesDir))) {
             $jobs[$s.id] = @{ action = 'start'; proc = (Start-Hidden (Join-Path $here 'Panel-Action.ps1') "-Id $($s.id) -Action start") }
         }
     }
@@ -1256,11 +1309,11 @@ while ($listener.IsListening) {
     try {
         Update-Queue; Update-Public; Update-Newer; Update-Reboot
         if ($n -ge $nextSample)  { Update-Sample; Update-Logs; $nextSample = (Get-Date).AddSeconds(5) }
-        if ($n -ge $nextPlayers) { Update-Players; Update-Done; Update-Sizes; Import-Sizes; Update-Watch; Update-Latest; Update-Self; Update-Board; if (($n - $capacity.at).TotalSeconds -ge 55) { Update-Capacity }; Update-Schedule; Update-Rating; $nextPlayers = (Get-Date).AddSeconds(15) }
+        if ($n -ge $nextPlayers) { Update-Players; Update-Done; Update-Sizes; Import-Sizes; Update-Watch; Update-Latest; Update-Self; Update-Board; if (($n - $capacity.at).TotalSeconds -ge 55) { Update-Capacity }; Update-Move; Update-Schedule; Update-Rating; $nextPlayers = (Get-Date).AddSeconds(15) }
         $isBackup = @($backupJobs.Values | Where-Object { -not $_.HasExited }).Count -gt 0
         $every = [int]$cfg.backup.everyHours
         if ($every -ne $autoWas) { $autoWas = $every; $nextAuto = $n.AddHours([Math]::Max(1, $every)) }
-        if ($every -gt 0 -and $n -ge $nextAuto) { $nextAuto = $n.AddHours($every); if (-not $isBackup) { $backupJobs['all'] = Start-Hidden (Join-Path $here 'Panel-Backup.ps1') '-Id all' } }
+        if ($every -gt 0 -and $n -ge $nextAuto) { $nextAuto = $n.AddHours($every); if (-not $isBackup -and -not $move.on) { $backupJobs['all'] = Start-Hidden (Join-Path $here 'Panel-Backup.ps1') '-Id all' } }
         if (($n - $backups.at).TotalSeconds -ge 60 -or ($wasBackup -and -not $isBackup)) { Start-Scan; Update-Backups } elseif (Read-Scan) { Update-Backups }
         $wasBackup = $isBackup
     } catch {

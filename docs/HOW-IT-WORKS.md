@@ -1,6 +1,6 @@
 # How it works
 
-Blunder Game Control (BGC) is a set of Windows PowerShell 5.1 scripts and two web pages. There is no compiled program, no service, no database and no framework. Everything it does is in the `Panel` folder, in plain text you can read before you run it.
+Blunder Game Control (BGC) is a set of Windows PowerShell 5.1 scripts and two web pages. The app has no compiled program, no service, no database and no framework. The only .exe is the installer, which copies these same files. Everything it does is in the `Panel` folder, in plain text you can read before you run it.
 
 ## The pieces
 
@@ -22,6 +22,7 @@ flowchart LR
 | `Panel-Tray.ps1` | The tray icon. Starts the main process again if it stops, or if it has not checked in for 60 seconds. |
 | `Panel-Action.ps1` | Start, stop, restart, update, or save settings for one server. |
 | `Panel-Backup.ps1`, `Panel-Scan.ps1` | Make and check backups, and list the ones you have. |
+| `Panel-Move.ps1`, `Panel-Firewall.ps1` | Move servers to another folder, and point their firewall rules at it. |
 | `Panel-Updates.ps1` | Asks Steam for the newest build of each server. |
 | `Panel-Traffic.ps1` | Counts traffic per game. Optional, needs administrator rights. |
 | `Panel-Tasks.ps1` | Reads and changes the related jobs in Windows Task Scheduler. |
@@ -30,6 +31,17 @@ flowchart LR
 | `Panel-Common.ps1` | Code the others share, such as closing games and saving files safely. |
 
 Slow work always runs in a separate helper process. If SteamCMD or a cloud backup drive hangs, the page keeps working.
+
+## Where things go
+
+| What | Where |
+| --- | --- |
+| BGC and its settings | `%LocalAppData%\Programs\BlunderGameControl`, or wherever you unzipped it |
+| Game servers | The folder you picked, one subfolder per game |
+| Backups | A `Backups` folder in there, until you pick another place |
+| SteamCMD | `C:\SteamCMD` |
+
+The installer runs without administrator rights and changes nothing outside those folders, your shortcuts and its own entry in Installed apps.
 
 ## Installing a server
 
@@ -54,6 +66,20 @@ Killing a game server loses whatever it has not saved. So BGC:
 4. Ends the server by force only if it is still running.
 
 A server that ignores Ctrl+C still gets the forced stop, so keep its own autosave on.
+
+## Moving a server
+
+1. Check the new folder: a built-in drive, not a Windows folder, not inside the server's own folder, and with enough room.
+2. Check the old folder. If it holds anything besides that one server, BGC refuses to move it.
+3. Close the server the clean way described above.
+4. On the same drive, rename the folder, which is instant. To another drive, copy it to a temporary name with robocopy, then compare the number of files and the total size with the original.
+5. Move the start script, and update every path in it and in BGC's settings.
+6. Remove the old copy, then start the server if it was running.
+7. If Windows Firewall has rules for programs in the old folder, point them at the new one. Windows asks for permission. No new rules are added.
+
+If a step fails before the settings are saved, the server goes back to its old folder and starts again. If the PC loses power during a copy, the original is untouched, and the half copy is replaced on the next try.
+
+A start script you wrote yourself is replaced by a short one that calls the new copy, in case something else uses it. Shortcuts or scheduled jobs of your own that use the old folder need changing by hand.
 
 ## Updates
 
@@ -100,7 +126,7 @@ Capacity works out how many players fit in 80% of the CPU, 85% of the memory and
 
 **Things to know before you run it**
 
-- The scripts are not signed, so Windows warns you the first time. They start with `-ExecutionPolicy Bypass`, which applies to that one process and does not change your PC's setting.
+- The installer and scripts are not signed, so Windows warns you the first time. The scripts start with `-ExecutionPolicy Bypass`, which applies to that one process and does not change your PC's setting.
 - Server passwords and Discord webhooks are saved as plain text in the `Panel` folder, because the games and Discord need them that way. Anyone who can open that folder can read them.
 - BGC does not touch your router. For friends to join from outside, you forward the game's ports yourself.
 
@@ -127,10 +153,11 @@ All of these stay in `Panel` on your PC, and `.gitignore` keeps them out of Git.
 | `discord.json`, `phones.json` | Webhooks and paired phones |
 | `actions.log`, `panel-errors.log` | What BGC did, and anything that went wrong |
 | `history.csv`, `sizes.csv`, `capacity.json` | The numbers behind the charts |
+| `move-state.json` | How the last move went |
 | `config-backups` | A copy of each game settings file from before you changed it |
 
 ## How it is tested
 
-Every push runs `test/Test-BGC.ps1` on a Windows machine at GitHub. It uses a stand-in game server to check starting, clean stops, backups, traffic, schedules, phone pairing and recovery from a damaged settings file. Then `test/Test-RealGame.ps1` installs a real Valheim server, runs it, stops it and checks that the world was saved.
+Every push builds the installer on a Windows machine at GitHub. `test/Test-Install.ps1` installs it, updates it and uninstalls it. `test/Test-BGC.ps1` uses a stand-in game server to check starting, clean stops, backups, traffic, schedules, moving between drives, a move that fails halfway, phone pairing and recovery from a damaged settings file. Then `test/Test-RealGame.ps1` installs a real Valheim server, runs it, stops it and checks that the world was saved.
 
 The other games use the same steps, but only Valheim is installed from scratch by that test.

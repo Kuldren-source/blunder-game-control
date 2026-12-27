@@ -15,6 +15,7 @@
 !/Enable-PhoneAccess.bat
 !/src/
 !/docs/
+!/installer/
 !/test/
 !/Panel/
 /Panel/*
@@ -29,6 +30,11 @@
 !/Panel/Panel-Reboot.ps1
 !/Panel/Panel-Scan.ps1
 !/Panel/Panel-Tasks.ps1
+!/Panel/Panel-Move.ps1
+!/Panel/Panel-Firewall.ps1
+!/Panel/Pick-Folder.ps1
+!/Panel/Stop-BGC.ps1
+!/Panel/Remove-Extras.ps1
 !/Panel/Get-SteamCMD.ps1
 !/Panel/Set-Startup.ps1
 !/Panel/about.json
@@ -40,3 +46,4 @@
 !/Panel/phone.html
 !/Panel/icon.png
 !/Panel/panel.ico
+/out/
