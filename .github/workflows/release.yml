@@ -1,0 +1,20 @@
+# When a version tag is pushed, makes a GitHub release from that version's notes in CHANGELOG.md
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
+          git archive --format=zip --prefix=BlunderGameControl/ -o blunder-game-control.zip HEAD -- Start-Panel.bat Enable-Anywhere.bat Enable-GameTraffic.bat Enable-PhoneAccess.bat Panel README.md LICENSE CHANGELOG.md
+          gh release create "$GITHUB_REF_NAME" blunder-game-control.zip --title "Version $v" --notes-file notes.md

@@ -1,0 +1,34 @@
+# Everything the panel saves about your PC, servers, players and Discord stays off GitHub.
+# Only the files named below are ever committed.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/CHANGELOG.md
+!/Publish-Update.bat
+!/Publish-Update.ps1
+!/.github/
+!/Start-Panel.bat
+!/Enable-Anywhere.bat
+!/Enable-GameTraffic.bat
+!/Enable-PhoneAccess.bat
+!/Panel/
+/Panel/*
+!/Panel/Add-DesktopIcon.ps1
+!/Panel/Blunder-Panel.ps1
+!/Panel/Open-Panel.ps1
+!/Panel/Panel-Action.ps1
+!/Panel/Panel-Art.ps1
+!/Panel/Panel-Backup.ps1
+!/Panel/Panel-Bench.ps1
+!/Panel/Panel-Common.ps1
+!/Panel/Panel-Reboot.ps1
+!/Panel/Panel-Scan.ps1
+!/Panel/Panel-Traffic.ps1
+!/Panel/Panel-Tray.ps1
+!/Panel/Panel-Updates.ps1
+!/Panel/panel.html
+!/Panel/phone.html
+!/Panel/icon.png
+!/Panel/panel.ico

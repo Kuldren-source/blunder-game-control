@@ -1,0 +1,2603 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blunder Game Control</title>
+<style>
+:root{color-scheme:dark;--text:#f5f9ff;--soft:#b9c8dc;--edge:#ffffff40;--hair:#ffffff1f;--s1:#338ced;--s2:#e76624;--good:#2fd34a;--warn:#fbb315;--bad:#ff6b6b;--hot:#7fd0ff;--b0:#04101f;--b1:#1678b4;--b2:#17b8a0;--b3:#3a52d0}
+[data-look=ember]{--b0:#170708;--b1:#8a2b12;--b2:#c06a14;--b3:#6a1240;--hot:#ffc48a}
+[data-look=violet]{--b0:#0a0618;--b1:#4a2a9c;--b2:#a02a8a;--b3:#1c4fae;--hot:#d9b8ff}
+*{box-sizing:border-box}html{background:var(--b0)}
+body{margin:0;min-height:100vh;color:var(--text);font:15px/1.45 "Segoe UI",system-ui,sans-serif;overflow-x:hidden}
+.sky{position:fixed;inset:-20vmax;z-index:-1;background:radial-gradient(62vmax 44vmax at 28% 26%,var(--b1),transparent 72%),radial-gradient(52vmax 44vmax at 78% 32%,var(--b2),transparent 72%),radial-gradient(66vmax 46vmax at 52% 84%,var(--b3),transparent 72%),var(--b0)}
+.sky:after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 38%,#ffffff14 44%,#ffffff05 50%,transparent 51%,transparent 60%,#ffffff0f 66%,transparent 72%)}
+@media(prefers-reduced-motion:no-preference){.sky{animation:drift 60s ease-in-out infinite alternate}@keyframes drift{to{transform:translate(4vmax,-3vmax) scale(1.08)}}}
+.glass{position:relative;background:linear-gradient(180deg,#ffffff24,#ffffff0d 42%,#0a182e66 43%,#0a182e4d);background-color:#0a182e59;border:1px solid var(--edge);border-radius:12px;box-shadow:inset 0 1px 0 #ffffff66,inset 0 0 22px #ffffff12,0 14px 40px #0007;backdrop-filter:blur(22px) saturate(165%)}
+section.glass{background:linear-gradient(180deg,#ffffff1f 0,#ffffff0a 58px,#ffffff05);background-color:#0a182e73}
+main{max-width:1280px;margin:0 auto;padding:22px 20px 56px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:16px}header>div{flex:none}
+h1{font-size:26px;margin:0;font-weight:600;text-shadow:0 0 18px #8fd4ff80,0 1px 2px #000a}h2{font-size:17px;margin:0;font-weight:600;text-shadow:0 1px 3px #0009}
+h3{font-size:14px;margin:22px 0 8px;font-weight:600;color:var(--hot)}h3:first-child{margin-top:2px}
+.soft{color:var(--soft)}.small{font-size:13px}section{padding:15px 18px;margin-bottom:16px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:16px}@media(max-width:1000px){.tiles{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
+.tile b{display:block;font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.tile>span{color:var(--soft);font-size:13px}
+.meter{height:5px;border-radius:3px;background:#0006;margin-top:5px;overflow:hidden}.meter i{display:block;height:100%;border-radius:3px;background:linear-gradient(180deg,#a8dcff,var(--s1))}
+button,.btn{font:inherit;font-size:14px;color:var(--text);cursor:pointer;border:1px solid #ffffff4d;border-radius:7px;padding:5px 13px;white-space:nowrap;background:linear-gradient(180deg,#ffffff3d,#ffffff1c 49%,#ffffff08 50%,#ffffff1a);box-shadow:inset 0 1px 0 #ffffff73,0 1px 3px #0006;text-shadow:0 1px 2px #0009}
+button:hover:not(:disabled){background:linear-gradient(180deg,#c9ecff80,#7cc8ff59 49%,#3f9fe659 50%,#7fd0ff80);border-color:#bfe6ff;box-shadow:inset 0 1px 0 #fff9,0 0 14px #62bfff99}
+button:active:not(:disabled){transform:translateY(1px)}button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.go{background:linear-gradient(180deg,#8fcfff,#3d9bea 49%,#1c74c9 50%,#3f9fe6);border-color:#bfe2ff}
+.icon{padding:5px 7px;line-height:0}.icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.close:hover:not(:disabled){background:linear-gradient(180deg,#ffb1a6,#e2553f 49%,#b92a14 50%,#e8604a);border-color:#ffc9c0;box-shadow:0 0 14px #ff6a50aa}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 108px 92px 66px 56px 68px 168px 274px;gap:12px;align-items:center;padding:10px;border-radius:9px;border:1px solid transparent;font-variant-numeric:tabular-nums}
+.row+.row{margin-top:2px}.row:hover:not(.hd){background:linear-gradient(180deg,#ffffff1c,#ffffff0a);border-color:var(--hair)}
+.hd{padding:0 10px 4px;font-size:13px;color:var(--soft)}.name{display:flex;align-items:center;gap:12px;min-width:0}.name b{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name>span{min-width:0}.name small{display:block;color:var(--soft);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.art{flex:none;width:92px;height:43px;border-radius:7px;border:1px solid #ffffff59;box-shadow:inset 0 1px 0 #fff8,0 3px 10px #0008;background:#13263f center/cover;position:relative;overflow:hidden;display:grid;place-items:center;font-weight:700;font-size:17px}
+.art:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#ffffff4d,#ffffff12 46%,transparent 47%)}.off .art{filter:grayscale(.85) brightness(.65)}
+.st{display:inline-flex;align-items:center;gap:7px}.dot{width:11px;height:11px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 28%,#fff,var(--c) 45%);box-shadow:0 0 10px var(--c)}
+.dot.x{border-radius:2px;transform:rotate(45deg)}.dot.o{background:none;border:2px solid var(--soft);box-shadow:none}
+.net{display:flex;align-items:center;gap:8px}.net svg{width:64px;height:28px;flex:none}.net div{font-size:12.5px;line-height:1.35;white-space:nowrap}.net i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.acts{display:flex;gap:6px;justify-content:flex-end}@media(max-width:1120px){.row{grid-template-columns:1fr auto;row-gap:8px}.hd{display:none}.row .acts{grid-column:1/-1;justify-content:flex-start}.row>.num:empty{display:none}}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button[aria-pressed=true]{background:linear-gradient(180deg,#8fcfff99,#3d9bea99 49%,#1c74c999 50%,#3f9fe699);border-color:#bfe2ff}
+.charts{display:grid;grid-template-columns:3fr 2fr;gap:28px}@media(max-width:860px){.charts{grid-template-columns:1fr}}
+.key{display:inline-flex;align-items:center;gap:6px;margin-left:14px;font-size:13px;color:var(--soft)}.key i{width:14px;height:3px;border-radius:2px}
+.well{background:#04101f8c;border:1px solid var(--hair);border-radius:9px;padding:10px 12px 6px;box-shadow:inset 0 2px 10px #0006}
+.plot{position:relative}.plot svg{display:block;width:100%;height:200px;overflow:visible}.plot text{fill:var(--soft);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#0b1a30f2;border:1px solid var(--edge);border-radius:7px;padding:6px 9px;font-size:13px;box-shadow:0 6px 18px #0009;white-space:nowrap;display:none;z-index:2}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}
+th{font-size:13px;font-weight:500;color:var(--soft);text-align:left;padding:2px 14px 6px 0;white-space:nowrap}td{padding:8px 14px 8px 0;border-top:1px solid var(--hair);white-space:nowrap}td:last-child,th:last-child{padding-right:0}.num{text-align:right}
+pre{margin:0;font:13px/1.65 Consolas,monospace;white-space:pre-wrap;color:var(--soft)}
+.note{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px;padding:9px 12px;border-radius:9px;background:#ffffff14;border:1px solid var(--hair)}
+dialog{color:var(--text);padding:0;border:0;background:none;max-width:none;max-height:none}dialog::backdrop{background:#020812a6}
+.win{background-color:#0c1c34d9;width:min(430px,92vw);padding:18px 20px}.win.big{width:min(900px,95vw);height:min(760px,92vh);padding:0;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:12px;padding:12px 14px 12px 18px;border-bottom:1px solid var(--hair)}.bar h2{flex:1}
+.tabs{display:flex;gap:6px;padding:12px 18px 0;flex-wrap:wrap}.body{flex:1;overflow:auto;padding:16px 18px}.foot{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--hair)}.foot .small{flex:1}
+input,select,textarea{font:inherit;font-size:14px;color:var(--text);background:#04101f99;border:1px solid #ffffff40;border-radius:6px;padding:6px 9px;box-shadow:inset 0 2px 5px #0007;width:100%}option{background:#0c1c34}
+textarea{min-height:62px;resize:vertical;font-family:Consolas,monospace;font-size:13px}
+.f{display:grid;grid-template-columns:minmax(170px,1fr) minmax(240px,1.35fr);gap:6px 18px;align-items:center;padding:8px 0;border-top:1px solid #ffffff14}.f label small{display:block;color:var(--soft);font-size:12.5px;overflow-wrap:anywhere}.f.ch label:first-child{color:var(--hot)}
+.sl{display:grid;grid-template-columns:1fr 84px 26px;gap:10px;align-items:center}input[type=range]{padding:0;border:0;box-shadow:none;background:none;accent-color:#4fb0f5;height:22px}
+.sw{appearance:none;width:46px;height:24px;border-radius:12px;padding:0;position:relative;cursor:pointer;background:#04101fb3}.sw:after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:linear-gradient(#fff,#b8c7d9);box-shadow:0 1px 4px #000a;transition:left .15s}.sw:checked{background:linear-gradient(180deg,#8fcfff,#2b84d6)}.sw:checked:after{left:24px}
+.cp{padding:1px 8px;font-size:12px;margin-left:6px}#rbnote{background-color:#5a2a10cc}.two{display:grid;grid-template-columns:1fr auto;gap:8px}.err{color:#ffb3a8}.hide{display:none!important}
+@media(prefers-reduced-transparency:reduce){.glass,section.glass{background:#10233e;backdrop-filter:none}}
+.capg{grid-template-columns:1fr 1fr!important}.capbars{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:14px}.capl{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}.capt{height:8px;border-radius:4px;background:#ffffff1f;overflow:hidden}.capt i{display:block;height:100%;border-radius:4px}@media(max-width:640px){.capbars{grid-template-columns:1fr 1fr}}.mini{background:#0003;border:1px solid var(--hair);box-shadow:none;padding:2px 4px;border-radius:8px;cursor:zoom-in;line-height:0}.mini:hover{border-color:var(--hot)}.gbig svg{height:340px!important}#badge{background:none;border:0;box-shadow:none;padding:0;display:flex;align-items:center;gap:12px;text-align:left;margin-right:auto;margin-left:22px;cursor:pointer;color:inherit;border-radius:12px}#badge svg{filter:drop-shadow(0 0 12px var(--glow))}#badge b{font-size:17px;letter-spacing:.04em}.gh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:6px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><symbol id="cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M10.4 3h3.2l.6 2.6 1.7.8 2.4-1.4 2.2 2.3-1.3 2.3.7 1.8 2.6.7v3l-2.6.7-.7 1.8 1.3 2.3-2.2 2.3-2.4-1.4-1.7.8-.6 2.4h-3.2l-.6-2.4-1.7-.8-2.4 1.4-2.2-2.3 1.3-2.3-.7-1.8-2.6-.7v-3l2.6-.7.7-1.8-1.3-2.3 2.2-2.3 2.4 1.4 1.7-.8z"/></symbol><symbol id="save" viewBox="0 0 24 24"><path d="M12 3v11M8 10.5l4 4 4-4M4 15v5h16v-5"/></symbol><symbol id="send" viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></symbol><symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol></svg>
+<div class="sky"></div><main>
+<div class="note glass hide" id="rbnote" role="alert"><span id="rbt"></span><button id="rbc">Cancel</button></div>
+<header><div><h1 id="title">Blunder Game Control</h1><span class="soft small" id="updated">Loading...</span></div><button id="badge" class="hide"></button><button id="sch">Schedule</button><button id="rb">Restart PC</button><button class="icon" id="appcog" aria-label="Panel settings" title="Panel settings"><svg><use href="#cog"/></svg></button></header>
+<section class="glass tiles" id="tiles"></section>
+<section class="glass"><div class="head"><h2>Game servers</h2><span id="msg" class="small err" role="status"></span><span class="acts" style="align-items:center"><span class="soft small" id="updat"></span><button id="upd">Check for updates</button><button id="add">Add a server</button></span></div><div id="servers"></div></section>
+<section class="glass"><div class="head"><h2>Who's on</h2><span class="soft small" id="wcount"></span></div><div class="scroll"><table id="who"></table></div><p class="soft small" id="wleft" style="margin:10px 0 0"></p></section>
+<section class="glass"><div class="head"><h2>Traffic</h2><span><span class="key"><i style="background:var(--s1)"></i>Download</span><span class="key"><i style="background:var(--s2)"></i>Upload</span></span></div>
+<div class="note hide" id="tnote"><span>Traffic for each game needs a one-time OK from Windows.</span><button id="ton">Turn it on</button></div>
+<div class="chips" id="chips" style="margin-bottom:12px"></div>
+<div class="charts"><div class="well"><div class="soft small">Last 24 hours, Mbps</div><div class="plot" id="c1"></div></div><div class="well"><div class="soft small" id="u2">Per day</div><div class="plot" id="c2"></div></div></div>
+<details class="small" style="margin-top:12px"><summary class="soft">Daily totals as a table</summary><div class="scroll"><table id="daytable" style="max-width:420px"></table></div></details></section>
+<section class="glass"><div class="head"><h2>Capacity</h2><button id="cset">Set internet speed</button></div><div id="cap"></div><div class="scroll"><table id="captab"></table></div><p class="soft small" id="capn" style="margin:10px 0 0"></p></section>
+<section class="glass"><div class="head"><h2>Backups</h2><span class="acts"><button id="bset">Backup settings</button><button id="backup" class="go">Back up all</button></span></div><div id="bscore" style="display:flex;gap:14px;align-items:center;margin-bottom:10px"></div><div id="bnote" class="soft small" style="margin-bottom:6px"></div><div class="scroll"><table id="backups"></table></div></section>
+<section class="glass"><div class="head"><h2>Recent activity</h2></div><pre id="log"></pre></section>
+<footer class="soft small" id="foot" style="display:flex;justify-content:center;gap:14px;align-items:center;padding:6px 0 2px"><span>Blunder Game Control 1.0.0, build 2026.12.27</span></footer>
+</main>
+<dialog id="ask"><div class="win glass"><h2 id="askT"></h2><p id="askP"></p><div class="acts"><button id="no">Cancel</button><button id="yes" class="go"></button></div></div></dialog>
+<dialog id="dlg"><div class="win big glass"><div class="bar"><span id="dart"></span><h2 id="dT"></h2><button class="icon close" id="dx" aria-label="Close"><svg><use href="#x"/></svg></button></div><div class="tabs chips" id="dtabs"></div><div class="body" id="dbody"></div><div class="foot"><span class="small err" id="derr" role="status"></span><button id="dno">Cancel</button><button id="dyes" class="go"></button></div></div></dialog>
+<script>
+const TOKEN='__TOKEN__';
+const SCHEMA={"enshrouded":{"0":[{"p":"name","l":"Server name","g":"Server"},{"p":"slotCount","l":"Player slots","g":"Server","min":1,"max":16},{"p":"enableVoiceChat","l":"Voice chat","g":"Server"},{"p":"voiceChatMode","l":"Voice chat range","g":"Server","o":["Proximity","Global"]},{"p":"enableTextChat","l":"Text chat","g":"Server"},{"p":"gameSettingsPreset","l":"Difficulty preset","g":"Server","o":["Default","Relaxed","Hard","Survival","Custom"],"h":"The sliders only count when this is Custom."},{"p":"gameSettings/playerHealthFactor","l":"Player health","g":"Players","u":"x","min":0.25,"max":4.0},{"p":"gameSettings/playerManaFactor","l":"Player mana","g":"Players","u":"x","min":0.25,"max":4.0},{"p":"gameSettings/playerStaminaFactor","l":"Player stamina","g":"Players","u":"x","min":0.25,"max":4.0},{"p":"gameSettings/playerBodyHeatFactor","l":"Player body heat against cold weather","g":"Players","u":"x","min":0.5,"max":2.0},{"p":"gameSettings/playerDivingTimeFactor","l":"Diving time","g":"Players","u":"x","min":0.5,"max":2.0},{"p":"gameSettings/enableDurability","l":"Weapon durability","g":"Players"},{"p":"gameSettings/enableStarvingDebuff","l":"Hunger and starvation","g":"Players"},{"p":"gameSettings/foodBuffDurationFactor","l":"Food buff duration","g":"Players","u":"x","min":0.5,"max":2.0},{"p":"gameSettings/fromHungerToStarving","l":"Hungry state duration","g":"Players","scale":60000000000.0,"u":"min","min":5.0,"max":20.0},{"p":"gameSettings/shroudTimeFactor","l":"Shroud time duration","g":"Players","u":"x","min":0.5,"max":2.0},{"p":"gameSettings/tombstoneMode","l":"Tombstone mode","g":"Players","o":["AddBackpackMaterials","Everything","NoTombstone"]},{"p":"gameSettings/enableGliderTurbulences","l":"Air turbulences while gliding","g":"Players"},{"p":"gameSettings/weatherFrequency","l":"Weather phenomena frequency","g":"World","o":["Disabled","Rare","Normal","Often"]},{"p":"gameSettings/miningDamageFactor","l":"Mining effectiveness","g":"XP and loot","u":"x","min":0.5,"max":2.0},{"p":"gameSettings/plantGrowthSpeedFactor","l":"Plant growth speed","g":"XP and loot","u":"x","min":0.25,"max":2.0},{"p":"gameSettings/resourceDropStackAmountFactor","l":"Resources gain","g":"XP and loot","u":"x","min":0.25,"max":2.0},{"p":"gameSettings/factoryProductionSpeedFactor","l":"Workstation effectiveness","g":"XP and loot","u":"x","min":0.25,"max":2.0},{"p":"gameSettings/perkUpgradeRecyclingFactor","l":"Weapon recycling yield","g":"XP and loot","u":"x","min":0.0,"max":1.0},{"p":"gameSettings/perkCostFactor","l":"Weapon upgrading costs","g":"XP and loot","u":"x","min":0.25,"max":2.0},{"p":"gameSettings/experienceCombatFactor","l":"Combat experience","g":"XP and loot","u":"x","min":0.25,"max":2.0},{"p":"gameSettings/experienceMiningFactor","l":"Mining experience","g":"XP and loot","u":"x","min":0.0,"max":2.0},{"p":"gameSettings/experienceExplorationQuestsFactor","l":"Exploration experience","g":"XP and loot","u":"x","min":0.25,"max":2.0},{"p":"gameSettings/randomSpawnerAmount","l":"Enemy amount","g":"Enemies","o":["Few","Normal","Automatic","Many","Extreme"]},{"p":"gameSettings/aggroPoolAmount","l":"Modifier for simultaneous enemy attacks","g":"Enemies","o":["Few","Normal","Many","Extreme"]},{"p":"gameSettings/enemyDamageFactor","l":"Enemy damage","g":"Enemies","u":"x","min":0.25,"max":5.0},{"p":"gameSettings/enemyHealthFactor","l":"Enemy health","g":"Enemies","u":"x","min":0.25,"max":4.0},{"p":"gameSettings/enemyStaminaFactor","l":"Enemy stun","g":"Enemies","u":"x","min":0.5,"max":2.0},{"p":"gameSettings/enemyPerceptionRangeFactor","l":"Enemy perception","g":"Enemies","u":"x","min":0.5,"max":2.0},{"p":"gameSettings/bossDamageFactor","l":"Boss damage","g":"Enemies","u":"x","min":0.2,"max":5.0},{"p":"gameSettings/bossHealthFactor","l":"Boss health","g":"Enemies","u":"x","min":0.2,"max":5.0},{"p":"gameSettings/threatBonus","l":"Enemy attacks","g":"Enemies","u":"x","min":0.25,"max":4.0},{"p":"gameSettings/pacifyAllEnemies","l":"Pacified enemies","g":"Enemies"},{"p":"gameSettings/tamingStartleRepercussion","l":"Taming failure repercussions","g":"World","o":["KeepProgress","LoseSomeProgress","LoseAllProgress"]},{"p":"gameSettings/dayTimeDuration","l":"Daytime","g":"World","scale":60000000000.0,"u":"min","min":2.0,"max":60.0},{"p":"gameSettings/nightTimeDuration","l":"Nighttime","g":"World","scale":60000000000.0,"u":"min","min":2.0,"max":60.0},{"p":"gameSettings/curseModifier","l":"Modify shroud curse","g":"World","o":["Easy","Normal","Hard"]}]},"vrising":{"0":[{"p":"Name","l":"Server name","g":"Server"},{"p":"Description","l":"Description","g":"Server"},{"p":"Password","l":"Password","g":"Server","pw":1},{"p":"MaxConnectedUsers","l":"Player slots","g":"Server","min":1,"max":60},{"p":"ListOnSteam","l":"Show in Steam server list","g":"Server"},{"p":"ListOnEOS","l":"Show in Epic server list","g":"Server"},{"p":"AutoSaveInterval","l":"Autosave every","g":"Server","min":60,"max":1200,"u":"sec"},{"p":"AutoSaveCount","l":"Autosaves to keep","g":"Server","min":5,"max":100}],"1":[{"p":"GameModeType","l":"Mode","g":"Rules","o":["PvE","PvP"]},{"p":"GameDifficulty","l":"Difficulty","g":"Rules","o":["Easy","Normal","Hard"]},{"p":"ClanSize","l":"Clan size","g":"Rules","min":1,"max":50},{"p":"CastleDamageMode","l":"Castle damage","g":"Rules","o":["Never","Always","TimeRestricted"]},{"p":"DeathContainerPermission","l":"Who can loot a death bag","g":"Rules","o":["Anyone","ClanMembers","OnlySelf"]},{"p":"TeleportBoundItems","l":"Block teleporting with materials","g":"Rules","h":"Off means waygates work with a full bag."},{"p":"AllWaypointsUnlocked","l":"All waygates unlocked","g":"Rules"},{"p":"BloodBoundEquipment","l":"Keep gear on death","g":"Rules"},{"p":"InventoryStacksModifier","l":"Stack size","g":"Loot and gathering","min":0.25,"max":10,"u":"x","h":"Guides list a lower maximum, so the game may cap this."},{"p":"DropTableModifier_General","l":"Loot drops","g":"Loot and gathering","min":0.25,"max":5,"u":"x"},{"p":"MaterialYieldModifier_Global","l":"Gathering","g":"Loot and gathering","min":0.25,"max":5,"u":"x"},{"p":"BloodEssenceYieldModifier","l":"Blood essence","g":"Loot and gathering","min":0.25,"max":5,"u":"x"},{"p":"DropTableModifier_Missions","l":"Servant hunt loot","g":"Loot and gathering","min":0.25,"max":5,"u":"x"},{"p":"CraftRateModifier","l":"Crafting speed","g":"Crafting","min":0.25,"max":10,"u":"x"},{"p":"RefinementRateModifier","l":"Refining speed","g":"Crafting","min":0.25,"max":10,"u":"x"},{"p":"RecipeCostModifier","l":"Crafting cost","g":"Crafting","min":0,"max":3,"u":"x"},{"p":"RefinementCostModifier","l":"Refining cost","g":"Crafting","min":0,"max":3,"u":"x"},{"p":"BuildCostModifier","l":"Building cost","g":"Crafting","min":0,"max":3,"u":"x"},{"p":"ResearchCostModifier","l":"Research cost","g":"Crafting","min":0,"max":3,"u":"x"},{"p":"RepairCostModifier","l":"Repair cost","g":"Crafting","min":0,"max":3,"u":"x"},{"p":"ServantConvertRateModifier","l":"Servant conversion speed","g":"Crafting","min":0.1,"max":20,"u":"x"},{"p":"BloodDrainModifier","l":"Blood drain","g":"Survival","min":0,"max":3,"u":"x"},{"p":"DurabilityDrainModifier","l":"Gear wear","g":"Survival","min":0,"max":3,"u":"x"},{"p":"Death_DurabilityFactorLoss","l":"Durability lost on death","g":"Survival","min":0,"max":1,"u":"x"},{"p":"SunDamageModifier","l":"Sun damage","g":"Survival","min":0,"max":3,"u":"x"},{"p":"GarlicAreaStrengthModifier","l":"Garlic strength","g":"Survival","min":0,"max":3,"u":"x"},{"p":"HolyAreaStrengthModifier","l":"Holy strength","g":"Survival","min":0,"max":3,"u":"x"},{"p":"SilverStrengthModifier","l":"Silver strength","g":"Survival","min":0,"max":3,"u":"x"},{"p":"CastleDecayRateModifier","l":"Castle decay","g":"Survival","min":0,"max":3,"u":"x"},{"p":"CastleBloodEssenceDrainModifier","l":"Castle upkeep","g":"Survival","min":0,"max":3,"u":"x"},{"p":"VampireStatModifiers/MaxHealthModifier","l":"Your health","g":"Combat","min":0.25,"max":4,"u":"x"},{"p":"VampireStatModifiers/PhysicalPowerModifier","l":"Your physical power","g":"Combat","min":0.25,"max":4,"u":"x"},{"p":"VampireStatModifiers/SpellPowerModifier","l":"Your spell power","g":"Combat","min":0.25,"max":4,"u":"x"},{"p":"VampireStatModifiers/DamageReceivedModifier","l":"Damage you take","g":"Combat","min":0.25,"max":4,"u":"x"},{"p":"UnitStatModifiers_Global/MaxHealthModifier","l":"Enemy health","g":"Combat","min":0.25,"max":5,"u":"x"},{"p":"UnitStatModifiers_Global/PowerModifier","l":"Enemy damage","g":"Combat","min":0.25,"max":5,"u":"x"},{"p":"UnitStatModifiers_VBlood/MaxHealthModifier","l":"Boss health","g":"Combat","min":0.25,"max":5,"u":"x"},{"p":"UnitStatModifiers_VBlood/PowerModifier","l":"Boss damage","g":"Combat","min":0.25,"max":5,"u":"x"},{"p":"GameTimeModifiers/DayDurationInSeconds","l":"Full day length","g":"World","min":1,"max":120,"scale":60,"u":"min"},{"p":"GameTimeModifiers/DayStartHour","l":"Sunrise hour","g":"World","min":0,"max":23},{"p":"GameTimeModifiers/DayEndHour","l":"Sunset hour","g":"World","min":0,"max":23},{"p":"CastleStatModifiers_Global/CastleLimit","l":"Castles per player","g":"World","min":1,"max":5}]},"windrose":{"0":[{"p":"ServerDescription_Persistent/ServerName","l":"Server name","g":"Server"},{"p":"ServerDescription_Persistent/InviteCode","l":"Invite code","g":"Server","h":"At least 6 letters or numbers. Case-sensitive."},{"p":"ServerDescription_Persistent/IsPasswordProtected","l":"Require a password","g":"Server"},{"p":"ServerDescription_Persistent/Password","l":"Password","g":"Server","pw":1},{"p":"ServerDescription_Persistent/MaxPlayerCount","l":"Player slots","g":"Server","min":1,"max":10},{"p":"ServerDescription_Persistent/UserSelectedRegion","l":"Region","g":"Server","o":["","EU","SEA","CIS"],"h":"Blank picks the closest. EU covers North America."}],"1":[{"p":"WorldDescription/WorldPresetType","l":"World preset","g":"World","o":["Easy","Medium","Hard","Custom"],"h":"Changing a slider makes it Custom."},{"p":"WorldDescription/WorldSettings/TagParameters/{\"TagName\": \"WDS.Parameter.CombatDifficulty\"}/TagName","l":"Combat difficulty","g":"World","o":["WDS.Parameter.CombatDifficulty.Easy","WDS.Parameter.CombatDifficulty.Normal","WDS.Parameter.CombatDifficulty.Hard"],"names":["Easy","Normal","Hard"]},{"p":"WorldDescription/WorldSettings/BoolParameters/{\"TagName\": \"WDS.Parameter.Coop.SharedQuests\"}","l":"Shared quests","g":"World"},{"p":"WorldDescription/WorldSettings/BoolParameters/{\"TagName\": \"WDS.Parameter.EasyExplore\"}","l":"Easy exploring","g":"World"},{"p":"WorldDescription/WorldSettings/FloatParameters/{\"TagName\": \"WDS.Parameter.MobHealthMultiplier\"}","l":"Enemy health","g":"Combat","min":0.2,"max":5,"u":"x"},{"p":"WorldDescription/WorldSettings/FloatParameters/{\"TagName\": \"WDS.Parameter.MobDamageMultiplier\"}","l":"Enemy damage","g":"Combat","min":0.2,"max":5,"u":"x"},{"p":"WorldDescription/WorldSettings/FloatParameters/{\"TagName\": \"WDS.Parameter.ShipsHealthMultiplier\"}","l":"Enemy ship health","g":"Combat","min":0.4,"max":5,"u":"x"},{"p":"WorldDescription/WorldSettings/FloatParameters/{\"TagName\": \"WDS.Parameter.ShipsDamageMultiplier\"}","l":"Enemy ship damage","g":"Combat","min":0.2,"max":2.5,"u":"x"},{"p":"WorldDescription/WorldSettings/FloatParameters/{\"TagName\": \"WDS.Parameter.BoardingDifficultyMultiplier\"}","l":"Boarding difficulty","g":"Combat","min":0.2,"max":5,"u":"x"},{"p":"WorldDescription/WorldSettings/FloatParameters/{\"TagName\": \"WDS.Parameter.Coop.StatsCorrectionModifier\"}","l":"Co-op enemy scaling","g":"Combat","min":0,"max":2,"u":"x"},{"p":"WorldDescription/WorldSettings/FloatParameters/{\"TagName\": \"WDS.Parameter.Coop.ShipStatsCorrectionModifier\"}","l":"Co-op ship scaling","g":"Combat","min":0,"max":2,"u":"x"}]},"conan":{"0":[{"p":"ServerSettings/ServerName","l":"Server name","g":"Server"},{"p":"ServerSettings/ServerMessageOfTheDay","l":"Welcome message","g":"Server"},{"p":"ServerSettings/ServerPassword","l":"Password","g":"Server","pw":1},{"p":"ServerSettings/AdminPassword","l":"Admin password","g":"Server","pw":1},{"p":"ServerSettings/PVPEnabled","l":"PvP","g":"Server"},{"p":"ServerSettings/clanMaxSize","l":"Clan size","g":"Server","min":1,"max":50},{"p":"ServerSettings/HarvestAmountMultiplier","l":"Gathering","g":"Loot and crafting","min":0.25,"max":10,"u":"x"},{"p":"ServerSettings/ResourceRespawnSpeedMultiplier","l":"Resource respawn speed","g":"Loot and crafting","min":0.25,"max":5,"u":"x"},{"p":"ServerSettings/CraftingTimeMultiplier","l":"Crafting time","g":"Loot and crafting","min":0.1,"max":3,"u":"x"},{"p":"ServerSettings/CraftingCostMultiplier","l":"Crafting cost","g":"Loot and crafting","min":0.1,"max":3,"u":"x"},{"p":"ServerSettings/ItemSpoilRateScale","l":"Spoil rate","g":"Loot and crafting","min":0,"max":3,"u":"x"},{"p":"ServerSettings/FuelBurnTimeMultiplier","l":"Fuel burn time","g":"Loot and crafting","min":0.1,"max":5,"u":"x"},{"p":"ServerSettings/DurabilityMultiplier","l":"Durability loss","g":"Loot and crafting","min":0,"max":3,"u":"x"},{"p":"ServerSettings/XPRateMultiplier","l":"XP overall","g":"XP","min":0.25,"max":10,"u":"x"},{"p":"ServerSettings/XPKillMultiplier","l":"XP from kills","g":"XP","min":0.25,"max":10,"u":"x"},{"p":"ServerSettings/XPHarvestMultiplier","l":"XP from gathering","g":"XP","min":0.25,"max":10,"u":"x"},{"p":"ServerSettings/XPCraftMultiplier","l":"XP from crafting","g":"XP","min":0.25,"max":10,"u":"x"},{"p":"ServerSettings/XPTimeMultiplier","l":"XP over time","g":"XP","min":0,"max":10,"u":"x"},{"p":"ServerSettings/PlayerDamageMultiplier","l":"Your damage","g":"Combat","min":0.25,"max":5,"u":"x"},{"p":"ServerSettings/PlayerDamageTakenMultiplier","l":"Damage you take","g":"Combat","min":0.25,"max":5,"u":"x"},{"p":"ServerSettings/NPCDamageMultiplier","l":"Enemy damage","g":"Combat","min":0.25,"max":5,"u":"x"},{"p":"ServerSettings/NPCHealthMultiplier","l":"Enemy health","g":"Combat","min":0.25,"max":5,"u":"x"},{"p":"ServerSettings/NPCRespawnMultiplier","l":"Enemy respawn","g":"Combat","min":0.25,"max":5,"u":"x"},{"p":"ServerSettings/FriendlyFireDamageMultiplier","l":"Friendly fire","g":"Combat","min":0,"max":1,"u":"x"},{"p":"ServerSettings/PlayerActiveHungerMultiplier","l":"Hunger","g":"Survival","min":0,"max":3,"u":"x"},{"p":"ServerSettings/PlayerActiveThirstMultiplier","l":"Thirst","g":"Survival","min":0,"max":3,"u":"x"},{"p":"ServerSettings/PlayerStaminaCostMultiplier","l":"Stamina cost","g":"Survival","min":0.1,"max":3,"u":"x"},{"p":"ServerSettings/PlayerHealthRegenSpeedScale","l":"Health regen","g":"Survival","min":0.25,"max":5,"u":"x"},{"p":"ServerSettings/PlayerEncumbranceMultiplier","l":"Weight penalty","g":"Survival","min":0,"max":3,"u":"x"},{"p":"ServerSettings/DayTimeSpeedScale","l":"Day speed","g":"World","min":0.01,"max":3,"u":"x","h":"Lower means longer days."},{"p":"ServerSettings/NightTimeSpeedScale","l":"Night speed","g":"World","min":0.01,"max":3,"u":"x","h":"Lower means longer nights."},{"p":"ServerSettings/PurgeLevel","l":"Purge level","g":"World","min":1,"max":6},{"p":"ServerSettings/PurgeDuration","l":"Purge length","g":"World","min":5,"max":60,"u":"min"},{"p":"ServerSettings/LandClaimRadiusMultiplier","l":"Land claim size","g":"World","min":0.25,"max":5,"u":"x"},{"p":"ServerSettings/DisableBuildingAbandonment","l":"Never decay buildings","g":"World"},{"p":"ServerSettings/MaxThrallCount","l":"Thrall cap","g":"Thralls","min":1,"max":500},{"p":"ServerSettings/ThrallConversionMultiplier","l":"Taming time","g":"Thralls","min":0.01,"max":3,"u":"x"},{"p":"ServerSettings/DisableThrallDecay","l":"Never decay thralls","g":"Thralls"}]},"vein":{"0":[{"p":"/Script/Vein.VeinGameSession/ServerName","l":"Server name","g":"Server"},{"p":"/Script/Vein.VeinGameSession/ServerDescription","l":"Description","g":"Server"},{"p":"/Script/Vein.VeinGameSession/Password","l":"Password","g":"Server","pw":1},{"p":"/Script/Vein.ServerSettings/GS_HungerMultiplier","l":"Hunger","g":"Gameplay","min":0,"max":5,"u":"x"},{"p":"/Script/Vein.ServerSettings/GS_ThirstMultiplier","l":"Thirst","g":"Gameplay","min":0,"max":5,"u":"x"},{"p":"/Script/Vein.ServerSettings/GS_TiredMultiplier","l":"Tiredness","g":"Gameplay","min":0,"max":5,"u":"x"},{"p":"/Script/Vein.ServerSettings/GS_MaxThirdPersonDistance","l":"Third person distance","g":"Gameplay","min":100,"max":1000}]}};
+// Finds every value in a JSON or INI file with its exact position, so saving changes only what you touched.
+function parseJson(t){const out=[];let i=0;
+ const ws=()=>{while(/\s/.test(t[i])||t.charCodeAt(i)===0xFEFF)i++};
+ const str=()=>{const s=i;i++;while(t[i]!=='"'){if(i>=t.length)throw 0;if(t[i]==='\\')i++;i++}i++;return JSON.parse(t.slice(s,i))};
+ const val=p=>{ws();const s=i,c=t[i];
+  if(c==='{'){i++;ws();if(t[i]==='}'){i++;return}for(;;){ws();const k=str();ws();if(t[i++]!==':')throw 0;val([...p,k]);ws();if(t[i]===','){i++;continue}if(t[i]==='}'){i++;return}throw 0}}
+  if(c==='['){i++;ws();if(t[i]===']'){i++;return}let n=0;for(;;){val([...p,n++]);ws();if(t[i]===','){i++;continue}if(t[i]===']'){i++;return}throw 0}}
+  let v;if(c==='"')v=str();else{while(i<t.length&&!/[\s,}\]]/.test(t[i]))i++;v=JSON.parse(t.slice(s,i))}
+  out.push({key:p.join('/'),s,e:i,v,type:v===null?'null':typeof v})};
+ val([]);return out}
+function parseIni(t){const out=[];let sec='',pos=0;const seen={};
+ for(const line of t.split('\n')){const l=line.replace(/\r$/,'');let m;
+  if(m=/^\s*\[(.+)\]\s*$/.exec(l))sec=m[1];
+  else if(!/^\s*;/.test(l)&&(m=/^(\s*[^=]+?)=(.*)$/.exec(l))){const key=sec+'/'+m[1].trim(),s=pos+l.indexOf('=')+1,r=m[2];
+   if(!seen[key]){seen[key]=1;const b=/^(true|false)$/i.test(r),n=/^-?\d+(\.\d+)?$/.test(r);out.push({key,s,e:s+r.length,v:b?/^t/i.test(r):n?+r:r,type:b?'boolean':n?'number':'string'})}}
+  pos+=line.length+1}return out}
+const parseCfg=(t,f)=>f==='ini'?parseIni(t):parseJson(t);
+function lit(v,type,f){if(f==='ini')return type==='boolean'?(v?'True':'False'):String(v).replace(/[\r\n]/g,' ');return type==='string'?JSON.stringify(String(v)):String(v)}
+// changes: {key:{v,type}}; keys the file does not have yet are added in the right place
+function patchCfg(t,f,ch){const at=parseCfg(t,f),done={},ed=[];
+ for(const x of at)if(ch[x.key]!==undefined){ed.push([x.s,x.e,lit(ch[x.key].v,ch[x.key].type,f)]);done[x.key]=1}
+ ed.sort((a,b)=>b[0]-a[0]);for(const[s,e,n]of ed)t=t.slice(0,s)+n+t.slice(e);
+ for(const k in ch){if(done[k])continue;const c=k.lastIndexOf('/'),name=k.slice(c+1),n=lit(ch[k].v,ch[k].type,f);
+  if(f==='ini'){const h='['+k.slice(0,c)+']',i=t.indexOf(h);if(i<0)t=t.replace(/\s*$/,'')+'\r\n\r\n'+h+'\r\n'+name+'='+n+'\r\n';else{const j=t.indexOf('\n',i);t=j<0?t+'\r\n'+name+'='+n+'\r\n':t.slice(0,j+1)+name+'='+n+'\r\n'+t.slice(j+1)}}
+  else if(c<0){const i=t.lastIndexOf('}'),b=t.slice(0,i).replace(/\s*$/,'');t=b+(b.endsWith('{')?'':',')+'\n  '+JSON.stringify(name)+': '+n+'\n'+t.slice(i)}}
+ return t}
+
+// QR code generator, (c) 2009 Kazuhiko Arase, MIT license
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '  ': ' ',
+        '  ': ' ',
+        '  ': ' ',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '  ': ' ',
+        '  ': ' ',
+        '  ': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = ' ';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += ' ';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join(' ');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('  ');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const size=b=>b>=1e12?(b/1e12).toFixed(2)+' TB':b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':Math.round(b/1e3)+' KB',gib=b=>(b/1073741824).toFixed(1)+' GB';
+const rate=b=>{const m=b*8/1e6;return m>=100?Math.round(m)+' Mbps':m>=1?m.toFixed(1)+' Mbps':Math.round(m*1000)+' Kbps'};
+const span=ms=>{const m=Math.max(0,Math.floor(ms/6e4)),h=Math.floor(m/60),d=Math.floor(h/24);return d?d+'d '+h%24+'h':h?h+'h '+m%60+'m':m+'m'};
+const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const set=(e,h)=>{if(e.__h!==h){e.__h=h;e.innerHTML=h}};
+const store={get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+document.documentElement.dataset.look=store.get('look','aurora');
+async function api(u,body){const r=await fetch(u,{method:body===undefined?'GET':'POST',headers:{'X-Panel':TOKEN},body}),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'That did not work.');return j}
+let ver='',last=null,rows=[],pick='',artV=Date.now(),sig='';
+const hue=s=>[...s].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7)%360;
+const art=v=>v.art?`<span class="art" style="background-image:url(/art/${v.id}?${artV})"></span>`:`<span class="art" style="background:linear-gradient(135deg,hsl(${hue(v.name)} 55% 42%),hsl(${(hue(v.name)+50)%360} 60% 22%))">${esc(v.name.split(/\s+/).map(x=>x[0]).join('').slice(0,3).toUpperCase())}</span>`;
+async function load(){try{last=await(await fetch('/api/status')).json();if(!ver)ver=last.stamp;else if(last.stamp!==ver&&!document.querySelector('dialog[open]'))return location.reload();render(last)}catch(e){$('updated').textContent='Reconnecting to the panel...'}}
+function dot(k){return {up:'<i class="dot" style="--c:var(--good)"></i>',down:'<i class="dot x" style="--c:var(--bad)"></i>',warn:'<i class="dot" style="--c:var(--warn)"></i>',off:'<i class="dot o"></i>'}[k]}
+function spark(id){const a=rows.slice(-36).map(r=>r.g&&r.g[id]?(r.g[id][0]+r.g[id][1])/r.n:0);if(a.length<2||!a.some(Boolean))return '<svg></svg>';const m=Math.max(...a);return `<svg viewBox="0 0 64 28" aria-hidden="true"><path d="${a.map((v,i)=>(i?'L':'M')+(i*64/(a.length-1)).toFixed(1)+' '+(26-24*v/m).toFixed(1)).join('')}" fill="none" stroke="var(--hot)" stroke-width="1.8" stroke-linejoin="round"/></svg>`}
+function render(d){
+ const now=new Date(d.now),s=d.sys,t=d.days[d.days.length-1];$('updated').textContent=d.host.charAt(0)+d.host.slice(1).toLowerCase()+', updated '+now.toLocaleTimeString();
+ const m=p=>`<div class="meter"><i style="width:${Math.min(100,p).toFixed(0)}%"></i></div>`;
+ set($('tiles'),[['CPU',s.cpu.toFixed(0)+'%'+m(s.cpu)],['Memory',gib(s.memUsed)+m(100*s.memUsed/s.memTotal)],['Disk free',size(s.diskFree)+m(100-100*s.diskFree/s.diskTotal)],['Download now',rate(s.rxRate)],['Upload now',rate(s.txRate)],['Traffic today',size(t.rx+t.tx)],['PC uptime',s.boot?span(now-new Date(s.boot)):'-']].map(x=>`<div class="tile"><span>${x[0]}</span><b>${x[1]}</b></div>`).join(''));
+ const sg=d.servers.map(v=>v.id).join();if(sg!==sig){sig=sg;$('servers').innerHTML='<div class="row hd"><span>Server</span><span>Status</span><span>Players</span><span class="num">Uptime</span><span class="num">CPU</span><span class="num">Memory</span><span>Network</span><span></span></div>'+d.servers.map(v=>`<div class="row" id="r-${v.id}"><div class="name"></div><div></div><div></div><div class="num"></div><div class="num"></div><div class="num"></div><div class="net"></div><div class="acts"></div></div>`).join('')||''}
+ d.servers.forEach(v=>{const r=$('r-'+v.id),c=r.children;r.classList.toggle('off',!v.running);
+  const st=v.busy?['warn',{restart:'Restarting',start:'Starting',stop:'Stopping',apply:'Applying',update:'Updating'}[v.action]]:v.running?['up','Running']:v.paused?['off','Paused']:v.canControl?['down','Down']:['off','Not running'];
+  set(c[0],art(v)+`<span><b>${esc(v.name)}</b><small>${v.version?'v'+esc(v.version):v.build?'Build '+esc(v.build):esc(v.ports)}${v.updateReady?' <span style="color:var(--warn)">Update ready</span>':''}</small></span>`);c[0].title='Ports: '+v.ports+(v.build?', build '+v.build:'');set(c[1],`<span class="st">${dot(st[0])}${st[1]}</span>`);
+  set(c[2],!v.running?'':v.players?v.players.now+(v.players.max?' / '+v.players.max:''):'<span class="soft small" style="white-space:nowrap">Not reported</span>');
+  set(c[3],v.running&&v.since?span(now-new Date(v.since)):'');set(c[4],v.running?v.cpu.toFixed(1)+'%':'');set(c[5],v.running?gib(v.mem):'');
+  set(c[6],!v.running?'':d.trafficOk?spark(v.id)+`<div><i style="background:var(--s1)"></i>${rate(v.rate?v.rate[0]:0)}<br><i style="background:var(--s2)"></i>${rate(v.rate?v.rate[1]:0)}</div>`:'<span class="soft small">Off</span>');
+  const b=(a,l,x='')=>`<button data-id="${v.id}" data-a="${a}" ${v.busy?'disabled':''} ${x}>${l}</button>`,ic=(a,i,l,dis)=>`<button class="icon" data-id="${v.id}" data-a="${a}" aria-label="${l} ${esc(v.name)}" ${dis?'disabled':''}><svg><use href="#${i}"/></svg></button>`;
+  set(c[7],(v.updateReady?b('update','Update','class="go"'):'')+(v.canControl?(v.running?(v.updateReady?'':b('restart','Restart'))+b('stop','Stop'):b('start','Start')):'')+ic('invite','send','Invite friends to')+ic('backup','save','Back up',v.backupBusy)+ic('config','cog','Settings for',v.busy))});
+ $('upd').disabled=d.checking;$('upd').textContent=d.checking?'Checking...':'Check for updates';$('updat').textContent=d.updAt?'Checked '+span(now-new Date(d.updAt))+' ago':'';
+ $('rbnote').classList.toggle('hide',d.rebootIn===null);$('rbt').textContent=`Restarting the PC in ${d.rebootIn} seconds. Every server will be closed first.`;
+ const nm=id=>(d.servers.find(v=>v.id===id)||{}).name||id,pl={home:'Home network',relay:'Steam relay',internet:''};
+ $('wcount').textContent=d.sessions.length?d.sessions.length+' connected':'';
+ set($('who'),d.sessions.length?'<tr><th>Player</th><th>Game</th><th>Address</th><th class="num">Connected</th><th class="num">From them</th><th class="num">To them</th><th class="num">Total</th></tr>'+d.sessions.map(x=>`<tr><td><b>${esc(x.name||'Unknown player')}</b></td><td>${esc(nm(x.s))}</td><td>${x.ip?esc(x.ip)+(pl[x.place]?` <span class="soft small">${pl[x.place]}</span>`:'')+` <button class="cp" data-ip="${esc(x.ip)}">Copy</button>`:`<span class="soft small">${d.trafficOk?'Not matched yet':'Turn on traffic per game'}</span>`}</td><td class="num">${x.since?span(now-new Date(x.since)):'Before the panel started'}</td><td class="num">${x.rrx!==null?rate(x.rrx):''}</td><td class="num">${x.rtx!==null?rate(x.rtx):''}</td><td class="num">${x.rx!==null?size(x.rx+x.tx):''}</td></tr>`).join(''):'<tr><td class="soft" style="border:0">Nobody is connected right now.</td></tr>');
+ $('wleft').textContent=d.left.length?'Recently left: '+d.left.slice(0,5).map(x=>`${x.name} (${nm(x.s)}, ${span(now-new Date(x.at))} ago)`).join(', '):'';
+ $('tnote').classList.toggle('hide',d.trafficOk);
+ if(pick&&!d.servers.some(v=>v.id===pick))pick='';
+ set($('chips'),[['','Whole PC'],...(d.trafficOk||d.days.some(x=>x.g)?d.servers.filter(v=>v.running||d.days.some(x=>x.g&&x.g[v.id])).map(v=>[v.id,v.name]):[])].map(x=>`<button data-k="${x[0]}" aria-pressed="${pick===x[0]}">${esc(x[1])}</button>`).join(''));
+ $('backup').disabled=d.backupRunning;$('backup').textContent=d.backupRunning?'Backing up...':'Back up all';
+ $('bnote').textContent=d.backupsSlow?'The backup folder is slow to answer, so this may be a little behind. '+d.backupRoot:d.backupsOk?`Saved to ${d.backupRoot}. Newest ${d.keep} kept per game.${d.every?` Extra backup every ${d.every} hours.`:''}`:'Cannot reach '+d.backupRoot+'. Is that drive connected?';
+ const word=n=>n>=80?['up','Good']:n>=50?['warn','Fair']:['down','Poor'],ring=(n,s)=>{const c=n>=80?'--good':n>=50?'--warn':'--bad',r=s/2-4,l=2*Math.PI*r;return `<svg width="${s}" height="${s}" aria-hidden="true"><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="#ffffff26" stroke-width="5"/><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="var(${c})" stroke-width="5" stroke-linecap="round" stroke-dasharray="${l*n/100} ${l}" transform="rotate(-90 ${s/2} ${s/2})"/><text x="50%" y="50%" dy=".35em" text-anchor="middle" fill="currentColor" font-size="${s*.3}" font-weight="600">${n}</text></svg>`};
+ const bs=d.backupScore,worst=d.backups.filter(b=>b.on&&b.score!==null).sort((a,b)=>a.score-b.score)[0];set($('bscore'),bs===null?'':`${ring(bs,64)}<div><b style="font-size:17px">Backup health: ${word(bs)[1]}</b><div class="soft small">${bs>=95?'Every game is backed up, checked and current.':worst?`${esc(worst.name)} needs attention most: ${esc(worst.why.join(', ').toLowerCase()||'fine')}.`:''}</div></div>`);
+ const grow=b=>b.raw===null?'<span class="soft small">No saves found</span>':`<span class="st">${mini(b.id,b.name)}<span>${size(b.raw)}<br><span class="soft small">${rateText(b.growth,b.raw)}</span></span></span>`;
+ set($('backups'),'<tr><th>Game</th><th>Health</th><th>Last backup</th><th class="num">Backup size</th><th class="num">Copies</th><th>Save size over time</th><th></th></tr>'+d.backups.map(b=>{const f=b.files[0],v=d.servers.find(x=>x.id===b.id)||{};
+  return `<tr><td><b>${esc(b.name)}</b>${b.on?'':'<br><span class="soft small">Not in Back up all</span>'}</td><td>${b.score===null?`<span class="st">${dot('off')}Nothing to back up</span>`:`<span class="st">${ring(b.score,40)}<span>${word(b.score)[1]}<br><span class="soft small">${esc(b.why[0]||'Checked and current')}</span></span></span>`}</td><td>${f?when(f.time)+`<br><span class="soft small">${span(now-new Date(f.time))} ago</span>`:''}</td><td class="num">${f?size(f.size):''}</td><td class="num">${b.files.length||''}</td><td>${grow(b)}</td><td class="num"><button data-b="${b.id}" ${v.backupBusy?'disabled':''}>${v.backupBusy?'Backing up...':'Back up'}</button></td></tr>`}).join(''));
+ badge(d);const C=d.capacity;if(C){const nm={cpu:'CPU',ram:'memory',up:'upload',disk:'disk space',game:"the game's own limit"},lim=n=>n>=1000?'1,000+':n.toLocaleString();
+  set($('cap'),`<div class="two capg"><div><div class="soft small">Every game on at once</div><b style="font-size:34px;line-height:1.15">${C.total}</b> players<div class="soft small">${C.short?`Not enough ${nm[C.by]} to run them all together`:C.by==='game'?'Every game full, with room to spare':`${nm[C.by][0].toUpperCase()+nm[C.by].slice(1)} runs out first`}</div></div><div><div class="soft small">Just the games running now</div><b style="font-size:34px;line-height:1.15">${C.now}</b> players<div class="soft small">${C.nowBy==='game'?'Every one of them full':`Held back by ${nm[C.nowBy]}`}</div></div></div><div class="soft small" style="margin:14px 0 6px">What the PC would be using with every game on and full</div><div class="capbars">`+[['cpu','CPU'],['ram','Memory'],['up','Upload'],['disk','Disk']].map(([k,l])=>{const p=C.use[k].pct;return `<div><div class="capl"><span>${l}</span><span>${p<1?'under 1':p}%</span></div><div class="capt"><i style="width:${Math.min(100,Math.max(1,p))}%;background:var(${p>85?'--bad':p>70?'--warn':'--hot'})"></i></div></div>`}).join('')+'</div>');
+  set($('captab'),'<tr><th>Game</th><th class="num">Players on its own</th><th>Held back by</th><th class="num">CPU allows</th><th class="num">Memory allows</th><th class="num">Upload allows</th><th class="num">Disk allows</th><th class="num">Share with all on</th><th>Based on</th></tr>'+C.games.map(g=>`<tr><td><b>${esc(g.name)}</b></td><td class="num"><b>${lim(g.alone)}</b></td><td>${g.by==='game'?`Game limit of ${g.cap}`:nm[g.by][0].toUpperCase()+nm[g.by].slice(1)}</td>${['cpu','ram','up','disk'].map(k=>`<td class="num">${lim(g.lim[k])}</td>`).join('')}<td class="num">${g.share}</td><td class="soft small">${{guess:'Estimate',idle:'Measured empty, players estimated',real:'Measured here'}[g.basis]}</td></tr>`).join(''));
+  set($('capn'),`Keeps 20% of CPU, 15% of memory, 30% of upload and 10% of disk free. Estimates turn into this PC's own numbers after a few hours with two or more people on. ${C.lineSet?`Using ${C.line.toLocaleString()} Mbps upload.`:`Upload is assumed to be your network card's ${C.line.toLocaleString()} Mbps until you set it.`}`)}
+ set($('log'),esc(d.log.length?d.log.slice().reverse().join('\n'):'Nothing yet.'));days(d.days)}
+const nice=m=>{if(!(m>0))return 1;const p=10**Math.floor(Math.log10(m));return [1,2,2.5,5,10].map(k=>k*p).find(k=>k>=m*.999)};
+function frame(max,H,W,L){let g='';for(let i=0;i<=2;i++){const y=10+(H-34)*(1-i/2);g+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--hair)"/><text x="${L-8}" y="${y+4}" text-anchor="end">${+(max*i/2).toPrecision(3)}</text>`}return g}
+function tipAt(el,x,y,h){const t=el.querySelector('.tip');t.innerHTML=h;t.style.display='block';const w=t.offsetWidth;t.style.left=Math.min(Math.max(0,x-w/2),el.clientWidth-w)+'px';t.style.top=y+'px'}
+function days(raw,force){const el=$('c2');if(!force&&el.matches(':hover'))return;const a=raw.map(d=>pick?{d:d.d,rx:d.g&&d.g[pick]?d.g[pick][0]:0,tx:d.g&&d.g[pick]?d.g[pick][1]:0}:d),W=el.clientWidth||400,H=200,L=46,top=Math.max(...a.map(d=>Math.max(d.rx,d.tx))),U=top>=1e9?[1e9,'GB']:[1e6,'MB'],max=nice(top/U[0]),bw=(W-L)/a.length;$('u2').textContent='Per day, '+U[1];let g=frame(max,H,W,L);
+ a.forEach((d,i)=>{const x=L+i*bw,b=Math.max(2,Math.min(11,(bw-6)/2));[[d.rx,'--s1',0],[d.tx,'--s2',b+2]].forEach(([v,c,o])=>{const h=(H-34)*v/U[0]/max,y=H-24-h,r=Math.min(3,h,b/2),X=x+(bw-2*b-2)/2+o;if(h>.3)g+=`<path d="M${X} ${H-24}V${y+r}q0 ${-r} ${r} ${-r}H${X+b-r}q${r} 0 ${r} ${r}V${H-24}z" fill="var(${c})"/>`});
+  if((a.length-1-i)%4==0)g+=`<text x="${i==a.length-1?W:x+bw/2}" y="${H-6}" text-anchor="${i==a.length-1?'end':'middle'}">${new Date(d.d+'T12:00').toLocaleDateString([],{month:'short',day:'numeric'})}</text>`;g+=`<rect data-i="${i}" x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/>`});
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily traffic">${g}</svg><div class="tip"></div>`;
+ el.onmousemove=e=>{const i=e.target.dataset.i;if(i==null)return;const d=a[i];tipAt(el,L+(+i+.5)*bw,-14,`${new Date(d.d+'T12:00').toLocaleDateString()}<br>Down ${size(d.rx)}, up ${size(d.tx)}`)};el.onmouseleave=()=>el.querySelector('.tip').style.display='none';
+ set($('daytable'),'<tr><th>Day</th><th class="num">Download</th><th class="num">Upload</th></tr>'+a.slice().reverse().map(d=>`<tr><td>${d.d}</td><td class="num">${size(d.rx)}</td><td class="num">${size(d.tx)}</td></tr>`).join(''))}
+let gd=null,gdays=30;
+const inRange=(g,days)=>{const now=Date.now(),all=g.t.map((t,i)=>({t:+new Date(t),b:g.b[i]})),from=Math.max(now-days*864e5,Math.min(all[0].t,now-36e5));return{now,from,p:all.filter(x=>x.t>=from)}};
+// zoomed in on the range, but never so far that tiny wobbles look like growth
+const span_=p=>{let hi=Math.max(...p.map(x=>x.b)),lo=Math.min(...p.map(x=>x.b));const pad=Math.max((hi-lo)*.15,hi*.05);return[Math.max(0,lo-pad),hi+pad]};
+const rateText=(g,b)=>g===null?'Growth rate after a day':Math.abs(g)<.002*b?'Steady':(g>0?'+':'-')+size(Math.abs(g))+' a day';
+function mini(id,name){const g=gd&&gd.find(x=>x.id===id);if(!g)return '';const{now,from,p}=inRange(g,30);if(!p.length)return '';const[lo,hi]=span_(p),W=170,H=44,X=t=>3+(W-9)*(t-from)/(now-from),Y=b=>4+(H-8)*(1-(b-lo)/(hi-lo||1)),z=p[p.length-1],d=p.map(x=>X(x.t).toFixed(1)+' '+Y(x.b).toFixed(1)).join('L');
+ return `<button type="button" class="mini" data-gr="${id}" aria-label="${esc(name)}: save size over time, open a larger chart"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${p.length>1?`<path d="M${X(p[0].t).toFixed(1)} ${H}L${d}L${X(z.t).toFixed(1)} ${H}z" fill="var(--s1)" opacity=".2"/><path d="M${d}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`:''}<circle cx="${X(z.t).toFixed(1)}" cy="${Y(z.b).toFixed(1)}" r="3" fill="var(--hot)"/></svg></button>`}
+function bigGrowth(id){const g=gd&&gd.find(x=>x.id===id);if(!g)return;open_(g.name+' save size','','Done',null);onSave=async()=>D.close();
+ const draw=()=>{const z=g.b[g.b.length-1],{p}=inRange(g,gdays),k=p.length?z-p[0].b:0;$('dbody').innerHTML=`<div class="gh"><div><b style="font-size:26px">${size(z)}</b> <span class="soft">${rateText(g.perDay,z)}${g.perDay>.002*z?`, about ${size(z+30*g.perDay)} in 30 days`:''}</span></div><div class="chips">${[[7,'7 days'],[30,'30 days'],[90,'90 days']].map(x=>`<button type="button" data-g="${x[0]}" aria-pressed="${gdays===x[0]}">${x[1]}</button>`).join('')}</div></div><div class="well"><div class="plot gbig" style="height:340px"></div></div><p class="soft small">${p.length>1?`${Math.abs(k)<1e3?'No change':(k>0?'Up ':'Down ')+size(Math.abs(k))} since ${when(new Date(p[0].t).toISOString())}. ${p.length} readings.`:'Just one reading so far. The line fills in hourly at first.'}</p>`;bigPlot($('dbody').querySelector('.plot'),g,gdays,340)};
+ draw();$('dbody').onclick=e=>{const n=+e.target.dataset.g;if(n){gdays=n;draw()}}}
+function bigPlot(el,g,days,H){const{now,from,p}=inRange(g,days),W=el.clientWidth||700,L=66,R=8;
+  if(!p.length){el.innerHTML='<p class="soft small">Nothing in this range.</p>';return}
+  const[lo,hi]=span_(p);
+  const X=t=>L+(W-L-R)*(t-from)/(now-from),Y=b=>8+(H-34)*(1-(b-lo)/(hi-lo||1)),z=p[p.length-1],lab=t=>now-from<36e5*36?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):new Date(t).toLocaleDateString([],{month:'short',day:'numeric'});
+  const pts=p.map(x=>X(x.t).toFixed(1)+' '+Y(x.b).toFixed(1));let s='';[0,.25,.5,.75,1].map(k=>lo+k*(hi-lo)).forEach(v=>s+=`<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--hair)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${size(v)}</text>`);
+  if(p.length>1)s+=`<path d="M${X(p[0].t)} ${H-26}L${pts.join('L')}L${X(z.t)} ${H-26}z" fill="var(--s1)" opacity=".16"/><path d="M${pts.join('L')}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  s+=`<circle cx="${X(z.t)}" cy="${Y(z.b)}" r="4" fill="var(--s1)" stroke="#0a1a30" stroke-width="2"/><text x="${L}" y="${H-8}">${lab(from)}</text><text x="${W}" y="${H-8}" text-anchor="end">Now</text>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.name)} save size, now ${size(z.b)}">${s}<circle class="hd" r="4" fill="#fff" visibility="hidden"/></svg><div class="tip"></div>`;
+  el.onmousemove=e=>{const x=e.clientX-el.getBoundingClientRect().left,n=p.reduce((a,b)=>Math.abs(X(b.t)-x)<Math.abs(X(a.t)-x)?b:a),c=el.querySelector('.hd');c.setAttribute('cx',X(n.t));c.setAttribute('cy',Y(n.b));c.setAttribute('visibility','visible');const k=n.b-p[0].b;tipAt(el,X(n.t),-20,`${when(new Date(n.t).toISOString())}<br>${size(n.b)}${n!==p[0]&&Math.abs(k)>=1e3?`, ${k>0?'up':'down'} ${size(Math.abs(k))} since ${lab(p[0].t)}`:''}`)};
+  el.onmouseleave=()=>{el.querySelector('.tip').style.display='none';el.querySelector('.hd').setAttribute('visibility','hidden')}}
+async function growLoad(){try{gd=(await(await fetch('/api/growth')).json()).games;if(last)render(last)}catch(e){}}
+async function hist(){try{rows=(await(await fetch('/api/history')).json()).rows}catch(e){return}if(last)render(last);if(!$('c1').matches(':hover'))line()}
+function line(){const el=$('c1'),W=el.clientWidth||600,H=200,L=46,end=Date.now(),n=144,pts=Array(n).fill(null);
+ rows.forEach(r=>{const v=pick?(r.g&&r.g[pick])||[0,0]:[r.rx,r.tx],k=8/1e6/60/r.n;pts[r.b]={i:r.b,rx:v[0]*k,tx:v[1]*k,p:r.p}});const live=pts.filter(Boolean);
+ if(!live.length){el.innerHTML='<p class="soft">Collecting. The first point shows up after about a minute.</p>';el.onmousemove=null;return}
+ const max=nice(Math.max(...live.map(p=>Math.max(p.rx,p.tx)))),X=i=>L+(W-L-6)*(i+.5)/n,Y=v=>10+(H-34)*(1-v/max);let g=frame(max,H,W,L);
+ [['rx','--s1'],['tx','--s2']].forEach(([k,c])=>{let d='',pen=0;pts.forEach(p=>{if(!p){pen=0;return}d+=(pen?'L':'M')+X(p.i).toFixed(1)+' '+Y(p[k]).toFixed(1);pen=1});g+=`<path d="${d}" fill="none" stroke="var(${c})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;const z=live[live.length-1];g+=`<circle cx="${X(z.i)}" cy="${Y(z[k])}" r="4" fill="var(${c})" stroke="#0a1a30" stroke-width="2"/>`});
+ for(let h=0;h<=24;h+=6)g+=`<text x="${L+(W-L-6)*h/24}" y="${H-6}" text-anchor="${h==0?'start':h==24?'end':'middle'}">${h==24?'Now':new Date(end-(24-h)*36e5).toLocaleTimeString([],{hour:'numeric'})}</text>`;
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Traffic over the last 24 hours">${g}<line id="xh" y1="10" y2="${H-24}" stroke="var(--soft)" visibility="hidden"/></svg><div class="tip"></div>`;
+ el.onmousemove=e=>{const x=e.clientX-el.getBoundingClientRect().left,p=live.reduce((a,b)=>Math.abs(X(b.i)-x)<Math.abs(X(a.i)-x)?b:a),l=$('xh');l.setAttribute('x1',X(p.i));l.setAttribute('x2',X(p.i));l.setAttribute('visibility','visible');tipAt(el,X(p.i),-14,`${new Date(end-(n-p.i)*6e5).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}<br>Down ${p.rx.toFixed(2)}, up ${p.tx.toFixed(2)} Mbps${pick?'':'<br>Players: '+p.p}`)};
+ el.onmouseleave=()=>{el.querySelector('.tip').style.display='none';$('xh').setAttribute('visibility','hidden')}}
+const act=async f=>{$('msg').textContent='';try{await f()}catch(e){$('msg').textContent=e.message}load()};
+function ask(t,p,y,f){$('askT').textContent=t;$('askP').textContent=p;$('yes').textContent=y;$('yes').onclick=()=>{$('ask').close();f()};$('ask').showModal()}
+$('no').onclick=()=>$('ask').close();
+$('servers').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=last.servers.find(x=>x.id==b.dataset.id),a=b.dataset.a;
+ if(a=='config')return gameCfg(v);if(a=='invite')return act(()=>invite(v));if(a=='backup')return act(()=>api('/api/backup/'+v.id,''));if(a=='start')return act(()=>api('/api/start/'+v.id,''));
+ if(a=='update')return ask('Update '+v.name+' now?',(v.running?kick(v)+'It closes, installs':'It installs')+` build ${v.latest}${v.running?', and starts again':' and stays off'}. A big update can take a while.`,'Update',()=>act(()=>api('/api/update/'+v.id,'')));
+ ask((a=='stop'?'Stop ':'Restart ')+v.name+'?',kick(v)+(a=='stop'?(v.staysStopped?'It stays off until you press Start.':'It stays off until you press Start or the PC reboots.'):'It checks for an update, then comes back in a minute or two.'),a=='stop'?'Stop':'Restart',()=>act(()=>api(`/api/${a}/${v.id}`,'')))};
+const kick=v=>v.players?(v.players.now?v.players.now+' playing right now will be kicked. ':'Nobody is on right now. '):'Anyone playing will be kicked. ';
+$('backup').onclick=()=>act(()=>api('/api/backup/all',''));$('backups').onclick=e=>{const gr=e.target.closest('[data-gr]');if(gr)return bigGrowth(gr.dataset.gr);const b=e.target.closest('button');if(b)act(()=>api('/api/backup/'+b.dataset.b,''))};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;pick=b.dataset.k;render(last);days(last.days,1);line()};
+$('ton').onclick=()=>act(()=>api('/api/enable-traffic',''));
+async function copy(t,b){try{await navigator.clipboard.writeText(t)}catch(e){const x=document.createElement('textarea');x.value=t;(b.closest('dialog')||document.body).append(x);x.select();document.execCommand('copy');x.remove()}const o=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=o,1400)}
+$('who').onclick=e=>{const b=e.target.closest('[data-ip]');if(b)copy(b.dataset.ip,b)};
+$('upd').onclick=()=>act(()=>api('/api/updates',''));
+$('rb').onclick=()=>{const n=last.sessions.length;ask('Restart the whole PC?',(n?n+` ${n>1?'players':'player'} on right now will be kicked. `:'Nobody is on right now. ')+'Every server is closed so it can save, then Windows restarts. You get 15 seconds to cancel.','Restart PC',()=>act(()=>api('/api/reboot','')))};
+$('rbc').onclick=()=>act(()=>api('/api/reboot/cancel',''));
+// ---------- BGC rating badge ----------
+const TIER={'S+':['#fff3b0','#ff8a1f','#b3261e','#ff9d2e'],S:['#fff0a8','#ffb51f','#a85a00','#ffb51f'],A:['#f0d4ff','#a55cff','#4a1a96','#a55cff'],B:['#cfe8ff','#3b9bff','#0f3f8f','#3b9bff'],C:['#d0ffd8','#35c65a','#0e5c2a','#35c65a'],D:['#e8edf4','#8d9bb0','#3a4658','#8d9bb0'],F:['#ffd4cf','#d9534a','#5c1713','#d9534a']};
+const shield=(R,w,id='b')=>{const c=TIER[R.tier]||TIER.F;return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132" width="${w}" height="${w*1.1}" aria-hidden="true" font-family="Segoe UI,Arial,sans-serif"><defs><linearGradient id="${id}1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".45" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient><linearGradient id="${id}2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2740"/><stop offset="1" stop-color="#060b16"/></linearGradient><linearGradient id="${id}3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="${c[0]}"/><stop offset=".52" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[0]}"/></linearGradient></defs>
+<path d="M60 3L112 27V76Q108 106 60 129Q12 106 8 76V27z" fill="url(#${id}1)"/><path d="M60 11L105 32V75Q101 100 60 120Q19 100 15 75V32z" fill="url(#${id}2)"/><path d="M60 11L105 32V52L15 74V32z" fill="#fff" opacity=".07"/>
+<text x="60" y="35" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="3" fill="${c[0]}">BGC</text><text x="60" y="${R.tier.length>1?80:83}" text-anchor="middle" font-size="${R.tier.length>1?46:56}" font-weight="900" font-style="italic" fill="url(#${id}3)" stroke="${c[2]}" stroke-width="1">${R.tier}</text><path d="M22 90H98L92 105H28z" fill="url(#${id}1)"/><text x="60" y="102" text-anchor="middle" font-size="12" font-weight="800" fill="#0a0f1a">${R.score}</text></svg>`};
+let rsig='';function badge(d){const R=d.rating,el=$('badge');el.classList.toggle('hide',!R);if(!R)return;const g=R.tier+R.score;if(g===rsig)return;rsig=g;el.style.setProperty('--glow',TIER[R.tier][3]+'99');el.setAttribute('aria-label',`Server rating ${R.score} out of 100, ${R.tier} tier. See the breakdown`);el.innerHTML=shield(R,62)+`<span><b>${R.tier} TIER SERVER</b><br><span class="soft small">BGC rating ${R.score} of 100</span></span>`}
+function rate_(){const R=last.rating;if(!R)return;open_('Server rating','','Save badge',null);$('dyes').classList.remove('hide');$('dtabs').innerHTML='';const low=R.parts.slice().sort((a,b)=>(100-b.s)*b.w-(100-a.s)*a.w)[0];
+ $('dbody').innerHTML=`<div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin-bottom:18px">${shield(R,130,'d')}<div style="flex:1;min-width:240px"><div style="font-size:26px;font-weight:700">${R.tier} tier</div><div class="soft">${R.score} out of 100. ${low.s>=95?'Nothing is holding it back.':`${low.k} has the most room to improve.`}</div></div></div>`+R.parts.map(p=>`<div style="margin-bottom:14px"><div class="capl"><span><b>${p.k}</b> <span class="soft small">${esc(p.d)}, counts for ${p.w}%</span></span><span>${p.s}</span></div><div class="capt"><i style="width:${p.s}%;background:${TIER[R.tier][3]}"></i></div></div>`).join('')+(R.netSet?'':`<div class="note"><span>Network stops at 75 until you enter your internet upload speed. The network card's speed is only a stand-in.</span><button type="button" id="rnet">Set it</button></div>`)+`<p class="soft small">S+ 97, S 90, A 80, B 65, C 50, D 35. CPU and write speed were tested ${when(R.at)}. <button type="button" id="rtest" class="cp">Test again</button></p>`;
+ $('rtest').onclick=async e=>{e.target.disabled=true;e.target.textContent='Testing...';const was=R.at;try{await api('/api/bench','')}catch(x){$('derr').textContent=x.message;return}let n=0;const t=setInterval(async()=>{await load();if(!$('rtest')||!D.open)return clearInterval(t);if(last.rating&&last.rating.at!==was){clearInterval(t);rsig='';badge(last);rate_()}else if(++n>20){clearInterval(t);e.target.textContent='No result, try again';e.target.disabled=false}},3000)};
+ if($('rnet'))$('rnet').onclick=()=>{D.close();act(()=>panelCfg(4))};onSave=()=>saveBadge(R)}
+async function saveBadge(R){const name=last.host.charAt(0)+last.host.slice(1).toLowerCase(),c=TIER[R.tier],K=document.createElement('canvas');K.width=1000;K.height=420;const x=K.getContext('2d'),g=x.createLinearGradient(0,0,1000,420);g.addColorStop(0,'#0b1730');g.addColorStop(1,c[2]);x.fillStyle=g;x.fillRect(0,0,1000,420);
+ const im=new Image;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(shield(R,300));await im.decode();x.drawImage(im,40,45,300,330);x.fillStyle='#fff';x.font='800 58px Segoe UI,Arial';x.fillText(name,385,105,570);x.fillStyle=c[0];x.font='700 32px Segoe UI,Arial';x.fillText(`${R.tier} TIER GAME SERVER`,385,152);
+ R.parts.forEach((p,i)=>{const y=200+i*44;x.fillStyle='#ffffffdd';x.font='600 22px Segoe UI,Arial';x.fillText(p.k,385,y+8);x.fillStyle='#ffffff2e';x.fillRect(530,y-6,350,14);x.fillStyle=c[1];x.fillRect(530,y-6,3.5*p.s,14);x.fillStyle='#fff';x.fillText(p.s,900,y+8)});
+ x.fillStyle='#ffffffb0';x.font='500 20px Segoe UI,Arial';x.fillText('Rated by Blunder Game Control',385,388);const a=document.createElement('a');a.download=`${name}-BGC-${R.tier.replace('+','plus')}-tier.png`;a.href=K.toDataURL('image/png');a.click()}
+$('badge').onclick=()=>act(async()=>rate_());
+const clock=t=>new Date('2000-01-01T'+t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+// ---------- tooltips on buttons ----------
+const TIP=document.createElement('div');TIP.className='tip';TIP.setAttribute('role','tooltip');TIP.style.cssText='position:fixed;z-index:9;max-width:320px;white-space:pre-line';document.body.append(TIP);
+function tipText(b){if(!last||b.closest('dialog'))return '';const now=new Date(last.now),ago=t=>when(t)+' ('+span(now-new Date(t))+' ago)',id=b.dataset.b||b.dataset.id,v=last.servers.find(x=>x.id===id),k=b.dataset.b?'backup':b.dataset.a;
+ if(b.id==='backup'){const t=last.backups.filter(x=>x.on&&x.files[0]).map(x=>x.files[0].time).sort()[0];return t?'Oldest of the latest backups: '+ago(t):'Nothing backed up yet'}
+ if(b.id==='upd')return last.updAt?'Last checked '+ago(last.updAt):'Not checked yet';if(b.id==='rb')return 'PC last started '+ago(last.sys.boot)+(last.schedule.pcAt?'\nRestarts daily at '+clock(last.schedule.pcAt):'');
+ if(b.dataset.gr)return 'Click for a larger chart';if(!v)return '';const d=v.done||{},by=a=>{const x=d['by_'+a];if(!x)return '';const[w,t]=x.split('|');return d[a]&&Math.abs(new Date(d[a])-new Date(t))<9e5?', from '+w:''},line=(a,l)=>d[a]?`${l} ${ago(d[a])}${by(a)}`:'';
+ if(k==='backup'){const x=last.backups.find(y=>y.id===id),f=x&&x.files[0];return (f?'Last backed up '+ago(f.time)+', '+size(f.size):'Never backed up')+(d.backupFail&&(!f||d.backupFail>f.time)?'\nLast try failed '+ago(d.backupFail):'')}
+ if(k==='restart')return [line('restart','Last restarted')||'Not restarted from the panel yet',v.since?'Running since '+ago(v.since):'',v.dailyAt?'Restarts daily at '+clock(v.dailyAt):''].filter(Boolean).join('\n');
+ if(k==='stop')return line('stop','Last stopped')||'Not stopped from the panel yet';
+ if(k==='start')return [line('start','Last started'),line('stop','Last stopped')].filter(Boolean).join('\n')||'Not started from the panel yet';
+ if(k==='update')return `Build ${v.build} installed, ${v.latest} available\n`+(line('update','Last updated')||'Not updated from the panel yet');
+ if(k==='invite')return 'Invite friends';if(k==='config')return 'Settings';return ''}
+const tipOn=e=>{const b=e.target.closest&&e.target.closest('button');const t=b&&tipText(b);if(!t){TIP.style.display='none';return}TIP.textContent=t;TIP.style.display='block';const r=b.getBoundingClientRect(),w=TIP.offsetWidth,h=TIP.offsetHeight;TIP.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';TIP.style.top=(r.top-h-8<4?r.bottom+8:r.top-h-8)+'px'};
+document.addEventListener('mouseover',tipOn);document.addEventListener('focusin',tipOn);document.addEventListener('focusout',()=>TIP.style.display='none');document.addEventListener('mousedown',()=>TIP.style.display='none');addEventListener('scroll',()=>TIP.style.display='none',true);
+// ---------- dialogs ----------
+let onSave=null;const D=$('dlg');
+function open_(title,artHtml,yes,save){$('dT').textContent=title;$('dart').innerHTML=artHtml||'';$('dyes').textContent=yes;$('dyes').disabled=false;$('derr').textContent='';$('dtabs').innerHTML='';$('dbody').innerHTML='';onSave=save;if(!D.open)D.showModal()}
+$('dno').onclick=$('dx').onclick=()=>D.close();$('dyes').onclick=async()=>{$('derr').textContent='';$('dyes').disabled=true;try{await onSave()}catch(e){$('derr').textContent=e.message}$('dyes').disabled=false};
+function tabs(list,cur,go){$('dtabs').innerHTML=list.map((x,i)=>`<button aria-pressed="${i===cur}">${esc(x)}</button>`).join('');[...$('dtabs').children].forEach((b,i)=>b.onclick=()=>go(i))}
+const pretty=k=>k.replace(/\{"TagName": "[^"]*?([^."]+)"\}/g,'$1').split('/').slice(-1)[0].replace(/^GS_|^b(?=[A-Z])/,'').replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
+const JOIN={vrising:{how:'Play, Online Play, then Direct Connect'},windrose:{how:'Play, then Connect to Server',code:'ServerDescription_Persistent/InviteCode'},enshrouded:{how:'Add this address to your Steam server favorites, then join from there'},conan:{how:'Direct Connect in the server browser'}};
+async function invite(v){const c=await api('/api/config/'+v.id),J=JOIN[v.id]||{},vals={};c.files.forEach((f,i)=>{if(!f.exists)return;try{const a=parseCfg(f.text,f.format);a.forEach(x=>{if(x.key===J.code)vals.code=x.v;if(/(^|\/)(Server)?Password$/.test(x.key)&&!/Rcon|Admin/i.test(x.key)&&x.v&&!vals.pw)vals.pw=x.v;if(/(^|\/)(Server)?Name$/i.test(x.key)&&x.v&&!vals.name)vals.name=x.v});
+   const u=a.findIndex(x=>/^userGroups\/\d+\/name$/.test(x.key)&&x.v==='Default');if(u>=0){const p=a.find(x=>x.key===a[u].key.replace('name','password'));if(p)vals.pw=p.v}}catch(e){}});
+ const addr=last.publicIp&&v.joinPort?last.publicIp+':'+v.joinPort:'';open_('Invite friends to '+v.name,art(v),'Post to Discord',null);$('dyes').classList.remove('hide');const B=$('dbody'),row=(l,t,h)=>t?`<div class="f"><label>${l}${h?`<small>${h}</small>`:''}</label><div class="two"><input readonly value="${esc(t)}" aria-label="${l}"><button data-c="${esc(t)}">Copy</button></div></div>`:'';
+ B.innerHTML=(vals.code?row('Invite code',vals.code):row('Address for friends',addr,'Works from anywhere')||'<p class="soft">Your public address is not known yet. Try again in a minute, and check the connect port in this game\'s settings.</p>')+(v.joinPort&&!vals.code?row('Address at home',LAN&&LAN+':'+v.joinPort,'Only on your own network'):'')+(vals.pw?`<div class="f"><label for="i-pw">Include the password<small>Anyone who can see the message can use it.</small></label><div><input type="checkbox" class="sw" id="i-pw"></div></div>`:'')+'<h3>Message</h3><textarea id="i-t" style="min-height:130px" aria-label="Message"></textarea><div class="acts" style="margin-top:10px"><button id="i-c">Copy message</button></div>'+(vals.code?'':'<p class="soft small">This shares your home internet address with everyone in the channel. Post it only where you trust people.</p>');
+ const fill=()=>$('i-t').value=[`${vals.name||'Our server'} is up. Come play.`,'',vals.code?`Invite code: ${vals.code}`:`Address: ${addr}`,$('i-pw')&&$('i-pw').checked?`Password: ${vals.pw}`:vals.pw?'Password: ask me':'',J.how?`How: ${J.how}`:''].filter((x,i)=>x||i===1).join('\n');fill();if($('i-pw'))$('i-pw').onchange=fill;
+ B.onclick=e=>{const x=e.target.closest('[data-c]');if(x)copy(x.dataset.c,x);if(e.target.id==='i-c')copy($('i-t').value,e.target)};
+ onSave=async()=>{await api('/api/invite/'+v.id,JSON.stringify({text:$('i-t').value}));B.onclick=null;D.close()}}
+let LAN='';api('/api/phone').then(p=>{const a=p.addresses.find(x=>x.kind==='home');LAN=a?a.ip:''}).catch(()=>{});
+let uid=0;
+function field(f,cur,ch){ // f: schema entry, cur: {v,type}, ch: change map
+ const id='f'+(++uid),w=document.createElement('div');w.className='f'+(ch[f.p]?' ch':'');const now=()=>ch[f.p]?ch[f.p].v:cur.v,put=v=>{if(v===cur.v)delete ch[f.p];else ch[f.p]={v,type:cur.type};w.classList.toggle('ch',!!ch[f.p]);count()};
+ const lab=`<label for="${id}">${esc(f.l)}${f.h?`<small>${esc(f.h)}</small>`:''}</label>`,k=f.scale||1,v=now();
+ if(cur.type==='boolean'){w.innerHTML=lab+`<div><input type="checkbox" class="sw" id="${id}" ${v?'checked':''}></div>`;w.querySelector('input').onchange=e=>put(e.target.checked)}
+ else if(f.o){const o=f.o.includes(String(v))?f.o:[String(v),...f.o];w.innerHTML=lab+`<select id="${id}">${o.map(x=>`<option value="${esc(x)}" ${x===String(v)?'selected':''}>${esc(f.names&&f.o.indexOf(x)>=0?f.names[f.o.indexOf(x)]:x===''?'Closest':x.replace(/([a-z])([A-Z])/g,'$1 $2'))}</option>`).join('')}</select>`;w.querySelector('select').onchange=e=>put(e.target.value)}
+ else if(cur.type==='number'){const x=v/k,mn=f.min,mx=f.max===undefined?undefined:Math.max(f.max,x),st=f.u==='x'?.05:1,sh=+x.toFixed(3);
+  w.innerHTML=lab+(mx!==undefined?`<div class="sl"><input type="range" min="${mn}" max="${mx}" step="${st}" value="${sh}" aria-label="${esc(f.l)} slider"><input type="number" step="any" id="${id}" value="${sh}"><span class="soft small">${f.u||''}</span></div>`:`<input type="number" step="any" id="${id}" value="${sh}">`);
+  const r=w.querySelector('[type=range]'),n=w.querySelector('[type=number]'),save=()=>{const q=parseFloat(n.value);if(isFinite(q))put(Math.abs(q-+(cur.v/k).toFixed(3))<1e-9?cur.v:k===1?q:Math.round(q*k))};if(r)r.oninput=()=>{n.value=+(+r.value).toFixed(3);save()};n.oninput=()=>{if(r)r.value=n.value;save()}}
+ else if(cur.type==='null'||cur.type==='object'){return null}
+ else{w.innerHTML=lab+(f.pw?`<div class="two"><input type="password" id="${id}" autocomplete="off"><button type="button">Show</button></div>`:`<input id="${id}" autocomplete="off">`);const i=w.querySelector('input');i.value=v;i.oninput=()=>put(i.value);if(f.pw)w.querySelector('button').onclick=e=>{const s=i.type==='password';i.type=s?'text':'password';e.target.textContent=s?'Hide':'Show'}}
+ return w}
+let count=()=>{};
+async function gameCfg(v){
+ open_(v.name+' settings',art(v),'Save',null);$('dbody').textContent='Loading...';let files;try{files=(await api('/api/config/'+v.id)).files}catch(e){$('dbody').textContent=e.message;return}
+ const all=await api('/api/settings'),me=all.servers.find(x=>x.id===v.id),sc=SCHEMA[me.schema]||{},ch=files.map(()=>({})),have=files.map(f=>{try{return f.exists?parseCfg(f.text,f.format):null}catch(e){return null}});
+ count=()=>{const n=ch.reduce((a,c)=>a+Object.keys(c).length,0);$('derr').textContent='';$('dyes').textContent=n?(v.running?`Save ${n} and restart`:`Save ${n} change${n>1?'s':''}`):'Save';$('dyes').disabled=!n};
+ const pages=[];files.forEach((f,i)=>{if(!have[i])return;const groups=[...new Set((sc[i]||[]).map(x=>x.g))];groups.forEach(g=>pages.push([g,i,g]))});if(have.some(Boolean))pages.push(['All settings',-1]);pages.push(['Panel options',-2]);
+ const go=t=>{const[,i,g]=pages[t],B=$('dbody');tabs(pages.map(p=>p[0]),t,go);B.innerHTML='';B.scrollTop=0;
+  if(i===-2){serverForm(B,me,all,()=>{D.close();load()});$('dyes').classList.add('hide');return}$('dyes').classList.remove('hide');
+  if(i>=0){(sc[i]||[]).filter(x=>x.g===g).forEach(x=>{let c=have[i].find(y=>y.key===x.p);if(!c)return;const w=field(x,c,ch[i]);if(w)B.append(w)});return}
+  const q=document.createElement('input');q.placeholder='Search every setting';q.setAttribute('aria-label','Search every setting');const box=document.createElement('div');B.append(q,box);
+  const draw=()=>{box.innerHTML='';const s=q.value.toLowerCase();have.forEach((a,i)=>{if(!a)return;const L=a.filter(x=>(pretty(x.key)+x.key).toLowerCase().includes(s));if(!L.length)return;const h=document.createElement('h3');h.textContent=files[i].path.split('\\').pop();box.append(h);L.forEach(x=>{const k=(sc[i]||[]).find(y=>y.p===x.key)||{p:x.key,l:pretty(x.key),pw:/password/i.test(x.key)},p=x.key.split('/').slice(0,-1).join(' / ');const w=field({...k,h:k.h||(k.g?'':p.replace(/\{"TagName": "([^"]*)"\}/g,'$1'))},x,ch[i]);if(w)box.append(w)})})};q.oninput=draw;draw()};
+ onSave=()=>{const out=files.map((f,i)=>Object.keys(ch[i]).length?{i:f.i,text:patchCfg(f.text,f.format,ch[i])}:null).filter(Boolean);
+  const send=()=>act(()=>api('/api/config/'+v.id,JSON.stringify({files:out}))).then(()=>D.close());
+  if(v.running)ask('Restart '+v.name+' with the new settings?',kick(v)+'The old settings are kept in Panel\\config-backups.','Save and restart',send);else return send()};
+ count();go(0);
+ if(!have.some(Boolean)&&files.length){const p=document.createElement('p');p.className='soft';p.textContent='No settings file yet. Start this server once and it will create one.';$('dbody').prepend(p)}}
+// panel options for one server (also used to add a new one)
+function serverForm(B,s,all,done,isNew){
+ const T=(k,l,h,x='')=>`<div class="f"><label for="s-${k}">${l}${h?`<small>${h}</small>`:''}</label><input id="s-${k}" value="${esc(s[k])}" ${x}></div>`,C=(k,l,h)=>`<div class="f"><label for="s-${k}">${l}${h?`<small>${h}</small>`:''}</label><div><input type="checkbox" class="sw" id="s-${k}" ${s[k]?'checked':''}></div></div>`;
+ const box=document.createElement('div');box.innerHTML='<h3>Game</h3>'+T('name','Name')+T('steamApp','Steam app ID','The number in the game\'s Steam store address. Gets the picture.','inputmode="numeric"')+
+ `<div class="f"><label for="s-pic">Your own picture<small>Optional. Replaces the Steam one.</small></label><input type="file" id="s-pic" accept="image/*"></div><h3>Running it</h3>`+
+ (isNew?`<div class="f"><label for="s-mode">Start script</label><select id="s-mode"><option value="have">I have a start script</option><option value="make">Make one for me</option></select></div><div id="mk" class="hide"><div class="f"><label for="m-app">Steam server app ID<small>The dedicated server, often a different number from the game.</small></label><input id="m-app" inputmode="numeric"></div><div class="f"><label for="m-exe">Server program<small>Path inside the server folder, like Bin\\Server.exe</small></label><input id="m-exe"></div><div class="f"><label for="m-args">Launch options</label><input id="m-args" placeholder="-log -Port=7777"></div></div>`:'')+
+ '<div id="hv">'+T('start','Start script','Full path of the .bat file. Leave blank for status only.','list="scripts"')+'</div>'+T('process','Program name','As Task Manager shows it, without .exe. End with * to match any ending.','list="procs"')+T('folder','Server folder','Where Steam installed it. Needed for versions and updates. Leave blank to read it from the start script.')+T('ports','Ports to show')+T('joinPort','Port friends connect to','Used for invites. 0 if it uses a code.','type="number"')+T('queryPort','Steam query port','Used to count players. 0 if it has none.','type="number"')+
+ C('autoStart','Start after a reboot','The panel starts it. Leave off if it already starts with Windows.')+C('morningUpdate','Restart in the morning update')+C('autoUpdate','Update by itself when empty','Waits until nobody has been on for 5 minutes.')+
+ '<h3>Files</h3>'+`<div class="f"><label for="s-saves">Save folders<small>One per line. These get backed up.</small></label><textarea id="s-saves" spellcheck="false">${esc((s.saves||[]).join('\n'))}</textarea></div><div class="f"><label for="s-cfg">Settings files<small>One per line, .json or .ini. These appear in this window.</small></label><textarea id="s-cfg" spellcheck="false">${esc((s.configs||[]).map(c=>c.path).join('\n'))}</textarea></div>`+T('log','Log file','Used to see who joins and leaves.')+C('backupOn','Include in "Back up all"')+
+ '<datalist id="procs"></datalist><datalist id="scripts"></datalist><p class="small err" id="s-err" role="status"></p><div class="acts">'+(isNew?'':'<button type="button" id="s-del">Remove from panel</button>')+`<button type="button" class="go" id="s-ok">${isNew?'Add server':'Save options'}</button></div>`;B.append(box);
+ const q=i=>box.querySelector('#'+i);api('/api/helpers').then(h=>{q('procs').innerHTML=h.processes.map(x=>`<option value="${esc(x)}">`).join('');q('scripts').innerHTML=h.scripts.map(x=>`<option value="${esc(x)}">`).join('')}).catch(()=>{});
+ if(isNew)q('s-mode').onchange=e=>{const m=e.target.value==='make';q('mk').classList.toggle('hide',!m);q('hv').classList.toggle('hide',m)};
+ const bad=e=>q('s-err').textContent=e.message||e;
+ q('s-ok').onclick=async()=>{q('s-err').textContent='';try{const g=k=>q('s-'+k).value.trim(),n={...s,name:g('name'),steamApp:+g('steamApp')||0,process:g('process').replace(/\.exe$/i,''),start:g('start'),ports:g('ports'),queryPort:+g('queryPort')||0,joinPort:+g('joinPort')||0,log:g('log'),folder:g('folder'),autoStart:q('s-autoStart').checked,morningUpdate:q('s-morningUpdate').checked,autoUpdate:q('s-autoUpdate').checked,backupOn:q('s-backupOn').checked,saves:g('saves').split('\n').map(x=>x.trim()).filter(Boolean)};
+  n.configs=g('cfg').split('\n').map(x=>x.trim()).filter(Boolean).map(p=>(s.configs||[]).find(c=>c.path===p)||{label:p.split('\\').pop(),path:p,format:/\.ini$/i.test(p)?'ini':'json',after:''});
+  if(!n.name)throw Error('Give the server a name.');
+  if(isNew){n.id=n.name.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,30);n.backup=n.name.replace(/[^\w\- ]/g,'').trim();n.schema=SCHEMA[n.id]?n.id:'';if(!n.id)throw Error('The name needs a letter or number.');if(all.servers.some(x=>x.id===n.id))throw Error('There is already a server with that name.');
+   if(q('s-mode').value==='make'){const exe=q('m-exe').value.trim();if(!n.process)n.process=exe.split('\\').pop().replace(/\.exe$/i,'')+'*';n.start=(await api('/api/script',JSON.stringify({name:n.name,app:q('m-app').value.trim(),exe,args:q('m-args').value.trim()}))).path;n.staysStopped=true}}
+  const next={...all,servers:isNew?[...all.servers,n]:all.servers.map(x=>x.id===s.id?n:x)};await api('/api/settings',JSON.stringify(next));
+  const f=q('s-pic').files[0];if(f){const im=await createImageBitmap(f),c=document.createElement('canvas');c.width=460;c.height=215;const k=Math.max(460/im.width,215/im.height);c.getContext('2d').drawImage(im,(460-im.width*k)/2,(215-im.height*k)/2,im.width*k,im.height*k);await api('/api/art/'+n.id,c.toDataURL('image/jpeg',.9).split(',')[1])}
+  artV=Date.now();sig='';setTimeout(()=>{artV=Date.now();sig='';load()},6000);done()}catch(e){bad(e)}};
+ if(!isNew)q('s-del').onclick=()=>ask('Remove '+s.name+' from the panel?','Only the panel forgets it. The server, its files and its backups stay where they are.','Remove',async()=>{try{await api('/api/settings',JSON.stringify({...all,servers:all.servers.filter(x=>x.id!==s.id)}));done()}catch(e){bad(e)}})}
+async function addServer(){const all=await api('/api/settings');open_('Add a server','','',null);$('dyes').classList.add('hide');serverForm($('dbody'),{id:'',name:'',process:'',start:'',ports:'',queryPort:0,joinPort:0,log:'',folder:'',steamApp:'',backup:'',backupOn:true,saves:[],configs:[],schema:'',staysStopped:false,morningUpdate:false,autoUpdate:false,autoStart:false},all,()=>{D.close();load()},true)}
+$('add').onclick=()=>act(addServer);
+let phT;$('dlg').addEventListener('close',()=>clearInterval(phT));
+async function discordTab(B,all){const d=await api('/api/discord'),sw=(id,l,h,on)=>`<div class="f"><label for="${id}">${l}${h?`<small>${h}</small>`:''}</label><div><input type="checkbox" class="sw" id="${id}" ${on?'checked':''}></div></div>`,hook=(id,v)=>`<div class="two"><input type="password" id="${id}" value="${esc(v)}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off"><button type="button" data-t="${id}">Send test</button></div>`;
+ B.innerHTML='<h3>Channel</h3>'+sw('d-on','Send messages to Discord','',d.on)+`<div class="f"><label for="d-main">Main channel webhook<small>In Discord: Edit Channel, Integrations, Webhooks, New Webhook, Copy Webhook URL.</small></label>${hook('d-main',d.main)}</div>`+sw('d-board','Live status board','One message in the main channel that keeps itself up to date.',d.board)+
+ '<h3>What to send</h3>'+[['status','Servers going up, down or restarting'],['players','Players joining and leaving'],['updates','Game updates available and installed'],['backups','Backups finished or failed'],['health','Low disk space or memory']].map(x=>sw('e-'+x[0],x[1],'',d.events[x[0]])).join('')+
+ '<h3>Channel per game</h3>'+all.servers.map(s=>{const m=(d.servers[s.id]||{}).mode||'main';return `<div class="f"><label for="m-${s.id}">${esc(s.name)}</label><div><select id="m-${s.id}" data-m="${s.id}"><option value="main" ${m==='main'?'selected':''}>Main channel</option><option value="own" ${m==='own'?'selected':''}>Its own channel</option><option value="off" ${m==='off'?'selected':''}>No messages</option></select><div id="w-${s.id}" class="${m==='own'?'':'hide'}" style="margin-top:6px">${hook('u-'+s.id,(d.servers[s.id]||{}).url||'')}</div></div></div>`}).join('');
+ B.onchange=e=>{const m=e.target.dataset.m;if(m)$('w-'+m).classList.toggle('hide',e.target.value!=='own')};
+ B.onclick=async e=>{const t=e.target.dataset.t;if(!t)return;$('derr').textContent='';try{await api('/api/discord/test',JSON.stringify({url:$(t).value.trim()}));e.target.textContent='Sent';setTimeout(()=>{e.target.textContent='Send test';if(last.discordNote)$('derr').textContent=last.discordNote},7000)}catch(x){$('derr').textContent=x.message}};
+ onSave=async()=>{const n={on:$('d-on').checked,main:$('d-main').value.trim(),board:$('d-board').checked,events:{},servers:{}};['status','players','updates','backups','health'].forEach(k=>n.events[k]=$('e-'+k).checked);all.servers.forEach(s=>n.servers[s.id]={mode:$('m-'+s.id).value,url:$('u-'+s.id).value.trim()});if(n.on&&!n.main&&!Object.values(n.servers).some(x=>x.mode==='own'&&x.url))throw Error('Paste a webhook address, or turn messages off.');await api('/api/discord',JSON.stringify(n));B.onchange=null;D.close();load()}}
+async function phoneTab(B){let p=await api('/api/phone'),code='',until=0;const home=()=>p.addresses.find(a=>a.kind==='home');
+ const base=()=>p.anywhere?`https://${p.anywhere}`:home()?`http://${home().ip}:${p.port}`:'';
+ const draw=()=>{B.innerHTML=`<h3>Add a phone</h3><div id="p-add">${!p.ready?'<div class="note"><span>Phone access is off. Turning it on needs a one-time OK from Windows.</span><button class="go" id="p-en">Turn it on</button></div>':code?'':'<button class="go" id="p-new">Show QR code</button>'}</div>
+ <h3>Where it works</h3>`+(p.anywhere?`<div class="f"><span>Anywhere<small class="soft" style="display:block">Wi-Fi or mobile data. Nothing to install on the phone.</small></span><div class="acts" style="align-items:center"><span class="small" style="overflow-wrap:anywhere">https://${esc(p.anywhere)}</span><button data-any="off">Turn off</button></div></div>`:
+ `<div class="f"><span>On your home Wi-Fi only<small class="soft" style="display:block">${home()?`http://${home().ip}:${p.port}`:'No home address found'}</small></span><span></span></div><div class="note" style="margin-top:12px"><span>Want it to work when you leave the house?<br><span class="soft small">Your PC gets its own private web address through Tailscale, which is free for personal use. You sign in once, on this PC. The phone needs no app.</span></span><button class="go" data-any="on">Make it work anywhere</button></div>`)+
+ `<h3>Phones</h3><div class="f"><label for="p-ctl">Phones can control servers<small>Start, stop, restart, back up and restart the PC. Off means view only.</small></label><div><input type="checkbox" class="sw" id="p-ctl" ${p.control?'checked':''}></div></div>`+(p.phones.length?p.phones.map(x=>`<div class="f"><span>${esc(x.name)}<small class="soft" style="display:block">Last used ${when(x.last)}</small></span><div class="acts"><button data-r="${x.id}">Remove</button></div></div>`).join('')+'<div class="acts" style="margin-top:12px"><button id="p-all">Sign out every phone</button></div>':'<p class="soft">No phones added yet.</p>');if(code)qr()};
+ const qr=()=>{const b=base(),q=qrcode(0,'M');q.addData(b+'/#'+code);q.make();$('p-add').innerHTML=`<div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap"><div style="background:#fff;padding:12px;border-radius:9px;line-height:0" id="p-qr">${q.createSvgTag(4,0)}</div><div><b>Scan this with the phone's camera</b><div class="soft small" style="margin:4px 0 8px">${p.anywhere?'Works anywhere once it is paired.':'The phone must be on your home Wi-Fi.'}</div><div class="soft small">Or open ${esc(b)} and type</div><div style="font-size:24px;letter-spacing:3px;font-weight:600">${code.slice(0,4)}-${code.slice(4)}</div><div class="soft small" id="p-left"></div><button id="p-new" style="margin-top:10px">New code</button></div></div>`;left()};
+ const left=()=>{const e=$('p-left');if(e){const s=Math.max(0,Math.round((until-Date.now())/1000));e.textContent=`Good for one phone. Changes in ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`}};
+ const fresh=async()=>{code=(await api('/api/phone/pair','')).code;until=Date.now()+595e3;qr()};draw();
+ const later=async()=>{p=await api('/api/phone');draw()};
+ B.onclick=async e=>{const t=e.target;$('derr').textContent='';try{if(t.id==='p-en'){await api('/api/phone/enable','');t.disabled=true;t.textContent='Waiting for Windows...'}
+  if(t.id==='p-new')await fresh();if(t.id==='p-ctl')await api('/api/phone/control',JSON.stringify({on:t.checked}));if(t.dataset.r){await api('/api/phone/remove/'+t.dataset.r,'');await later()}
+  if(t.id==='p-all')ask('Sign out every phone?','Each one has to scan a new code to get back in.','Sign out',async()=>{await api('/api/phone/reset','');code='';await later()});
+  if(t.dataset.any){await api('/api/phone/anywhere/'+t.dataset.any,'');t.disabled=true;t.textContent=t.dataset.any==='on'?'Follow the black window...':'Turning off...'}}catch(x){$('derr').textContent=x.message}};
+ let n=0;phT=setInterval(async()=>{if(code){if(Date.now()>until){try{await fresh()}catch(e){}}else left()}if(++n%3)return;try{const q=await api('/api/phone');if(q.ready!==p.ready||q.phones.length!==p.phones.length||q.addresses.length!==p.addresses.length||q.anywhere!==p.anywhere){if(q.phones.length>p.phones.length)code='';p=q;draw()}}catch(e){}},1000)}
+async function panelCfg(t0){const all=await api('/api/settings'),b=all.backup;open_('Panel settings','','Save',null);$('dyes').classList.remove('hide');
+ const go=t=>{const B=$('dbody');tabs(['Backups','Servers','Discord','Phone','App','Schedule'],t,go);B.innerHTML='';B.onclick=null;clearInterval(phT);$('dyes').classList.toggle('hide',t!==0&&t!==2);if(t===2)return discordTab(B,all);if(t===3)return phoneTab(B);
+  if(t===0){B.innerHTML=`<h3>Where and how often</h3><div class="f"><label for="b-root">Backup folder<small>Existing backups stay where they are if you change this.</small></label><input id="b-root" value="${esc(b.root)}"></div><div class="f"><label for="b-keep">Copies to keep per game<small>Lowering this deletes older copies at the next backup.</small></label><input id="b-keep" type="number" min="1" max="100" value="${b.keep}"></div><div class="f"><label for="b-every">Extra automatic backups<small>On top of your daily one. Runs while the panel is running.</small></label><select id="b-every">${[[0,'Off'],[3,'Every 3 hours'],[6,'Every 6 hours'],[12,'Every 12 hours']].map(x=>`<option value="${x[0]}" ${x[0]==b.everyHours?'selected':''}>${x[1]}</option>`).join('')}</select></div><div class="f"><label for="b-stale">Call a backup out of date after<small>Hours</small></label><input id="b-stale" type="number" min="1" value="${b.staleHours}"></div><h3>Games in "Back up all"</h3>`+all.servers.map(s=>`<div class="f"><label for="b-${s.id}">${esc(s.name)}<small>${esc(s.saves.join(', ')||'No save folder set')}</small></label><div><input type="checkbox" class="sw" id="b-${s.id}" ${s.backupOn?'checked':''}></div></div>`).join('');
+   onSave=async()=>{await api('/api/settings',JSON.stringify({...all,backup:{root:$('b-root').value.trim(),keep:+$('b-keep').value,everyHours:+$('b-every').value,staleHours:+$('b-stale').value},servers:all.servers.map(s=>({...s,backupOn:$('b-'+s.id).checked}))}));D.close();load()}}
+  if(t===1){B.innerHTML=all.servers.map(s=>{const v=last.servers.find(x=>x.id===s.id)||s;return `<div class="f"><div class="name">${art(v)}<span><b>${esc(s.name)}</b><small>${esc(s.process)}</small></span></div><div class="acts"><button data-e="${s.id}">Edit</button></div></div>`}).join('')+'<div class="acts" style="margin-top:14px"><button class="go" data-e="">Add a server</button></div>';B.onclick=e=>{const x=e.target.dataset.e;if(x===undefined)return;B.onclick=null;if(!x)return addServer();$('dtabs').innerHTML='';B.innerHTML='';const s=all.servers.find(y=>y.id===x);$('dT').textContent=s.name;serverForm(B,s,all,()=>{D.close();load()})}}else B.onclick=null;
+  if(t===5){$('dyes').classList.remove('hide');const S=all.schedule,ti=(id,v,l,h)=>`<div class="f"><label for="${id}">${l}${h?`<small>${h}</small>`:''}</label><div class="acts" style="flex-wrap:nowrap"><input type="time" id="${id}" value="${esc(v||'')}" style="color-scheme:dark"><button type="button" data-clr="${id}">Off</button></div></div>`;
+   B.innerHTML='<div id="wt"></div><h3>Every day</h3>'+ti('h-b',S.backupAt,'Back up every game','Extra backups every few hours are on the Backups tab.')+ti('h-pc',S.pcAt,'Restart the PC','Saves and closes every game first.')+'<h3>Restart a game every day</h3>'+all.servers.filter(s=>s.start).map(s=>ti('h-g-'+s.id,s.dailyAt,esc(s.name))).join('')+`<h3>If someone is playing</h3><div class="f"><label for="h-w">Wait until nobody is on<small>Waits up to 3 hours, then skips that day. Off means it restarts anyway, with a Discord warning 10 minutes before if Discord is set up.</small></label><div><input type="checkbox" class="sw" id="h-w" ${S.waitEmpty?'checked':''}></div></div><p class="soft small">Backups always finish before a restart. BGC has to be running, in the tray is fine.</p>`;
+   B.onclick=e=>{const c=e.target.dataset.clr;if(c)$(c).value=''};
+   api('/api/schedule').then(w=>{if(!w.tasks.length||!$('wt'))return;const pc=w.tasks.some(x=>x.kind==='Restarts the PC');$('wt').innerHTML=`<div class="note"><span><b>Windows already does these</b><br>${w.tasks.map(x=>`${clock(x.at)}: ${esc(x.kind)} (${esc(x.name)})`).join('<br>')}<br><span class="soft small">${pc?'Setting the same thing here makes it happen twice. To move it here, turn off the old one in Task Scheduler.':'Anything you set here is on top of these.'}</span></span></div>`}).catch(()=>{});
+   onSave=async()=>{await api('/api/settings',JSON.stringify({...all,schedule:{backupAt:$('h-b').value,pcAt:$('h-pc').value,waitEmpty:$('h-w').checked},servers:all.servers.map(s=>({...s,dailyAt:$('h-g-'+s.id)?$('h-g-'+s.id).value:s.dailyAt||''}))}));D.close();load()}}
+  if(t===4){$('dyes').classList.remove('hide');onSave=async()=>{await api('/api/settings',JSON.stringify({...all,uploadMbps:+$('a-up').value||0}));D.close();load()};B.innerHTML=`<h3>Internet</h3><div class="f"><label for="a-up">Upload speed, in Mbps<small>Used to work out how many players you can carry. Leave at 0 to use your network card's speed.</small></label><input id="a-up" type="number" min="0" max="100000" value="${all.uploadMbps||0}"></div><h3>Closing the window</h3><div class="f"><label for="a-tray">Keep running in the system tray<small>Off means closing the window quits the panel. Alerts, traffic counting and the phone app stop. Your games keep running.</small></label><div><input type="checkbox" class="sw" id="a-tray" ${all.closeToTray!==false?'checked':''}></div></div>`+'<h3>Glass color</h3><div class="chips">'+[['aurora','Aurora'],['ember','Ember'],['violet','Violet']].map(x=>`<button data-l="${x[0]}" aria-pressed="${document.documentElement.dataset.look===x[0]}">${x[1]}</button>`).join('')+'</div>';$('a-tray').onchange=async e=>{const on=e.target.checked;try{await api('/api/tray',JSON.stringify({on}));all.closeToTray=on}catch(x){e.target.checked=!on;$('derr').textContent=x.message}};B.onclick=e=>{const l=e.target.dataset.l;if(!l)return;document.documentElement.dataset.look=l;store.set('look',l);[...B.querySelectorAll('[data-l]')].forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l))}}};go(t0)}
+$('appcog').onclick=()=>act(()=>panelCfg(1));$('bset').onclick=()=>act(()=>panelCfg(0));$('sch').onclick=()=>act(()=>panelCfg(5));// the author's tip link, shown once an address is filled in
+const COFFEE='https://buymeacoffee.com/gdub';if(/^https:\/\//.test(COFFEE)){const a=document.createElement('a');a.href=COFFEE;a.target='_blank';a.rel='noopener noreferrer';a.textContent='If this saved you some time, you can buy me a coffee';a.style.color='var(--hot)';$('foot').append(a)}
+$('cset').onclick=()=>act(()=>panelCfg(4));
+load();hist();setInterval(load,5000);setInterval(hist,60000);growLoad();setInterval(growLoad,60000);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{line();if(last)days(last.days,1)},120)});
+</script></body></html>
